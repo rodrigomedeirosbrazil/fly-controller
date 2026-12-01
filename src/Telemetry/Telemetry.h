@@ -5,6 +5,7 @@
 #include <stdbool.h>
 #include "SignalState.h"
 #include "MotorTempOrigin.h"
+#include "CurrentPlausibility.h"
 
 /**
  * Unified telemetry facade: delegates to TmotorTelemetry, XagTelemetry or HobbywingTelemetry.
@@ -18,6 +19,8 @@ public:
     bool hasData() const;
     uint16_t getBatteryVoltageMilliVolts() const;
     uint32_t getBatteryCurrentMilliAmps() const;
+    /** Episodes of an implausible battery current since boot (diagnostic). */
+    uint32_t getRejectedCurrentCount() const;
     uint16_t getRpm() const;
     int32_t getMotorTempMilliCelsius() const;
     int32_t getEscTempMilliCelsius() const;
@@ -32,6 +35,9 @@ public:
     bool isMotorTempValid() const { return getMotorTempState() == SignalState::Valid; }
     bool isEscTempValid() const { return getEscTempState() == SignalState::Valid; }
     bool isBatteryVoltageValid() const { return getBatteryVoltageState() == SignalState::Valid; }
+
+private:
+    BatteryCurrentSelection selectCurrent() const;
 };
 
 extern Telemetry telemetry;

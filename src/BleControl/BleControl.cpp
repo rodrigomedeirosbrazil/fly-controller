@@ -11,6 +11,7 @@
 #include "../Telemetry/MotorTempOrigin.h"
 #include "../Telemetry/TelemetryAvailability.h"
 #include "../Telemetry/Telemetry.h"
+#include "../Telemetry/CurrentPlausibility.h"
 #include "../BatteryMonitor/BatteryMonitor.h"
 #include "../BluetoothBms/BluetoothBms.h"
 #include "../Settings/SettingsValidation.h"
@@ -350,7 +351,10 @@ void BleControl::fillTelemetry(ControlTelemetry& t) const {
     // clear when the BMS has produced nothing.
     if (isBmsDataAvailable()) {
         t.bmsPackMv    = bluetoothBms.getPackVoltageMilliVolts();
-        t.bmsCurrentMa = bluetoothBms.getPackCurrentMilliAmps();
+        const int32_t bmsMa = bluetoothBms.getPackCurrentMilliAmps();
+        uint32_t bmsMagnitudeMa = 0;
+        // A garbage current from a bad frame is reported as 0, not as 10^6 A.
+        t.bmsCurrentMa = currentMagnitudeMa(bmsMa, &bmsMagnitudeMa) ? bmsMa : 0;
         t.bmsSoc       = bluetoothBms.getSoCPercent();
         t.bmsCellCount = bluetoothBms.getCellCount();
     }

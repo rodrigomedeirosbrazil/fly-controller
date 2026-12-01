@@ -157,6 +157,10 @@ uint32_t BluetoothBms::getDesignCapacityMah() const {
     return 0;
 }
 
+uint32_t BluetoothBms::getRejectedFrameCount() const { return jkBms.getRejectedFrameCount(); }
+
+uint32_t BluetoothBms::getStaleClearCount() const { return jkBms.getStaleClearCount(); }
+
 uint8_t BluetoothBms::getTempCount() const {
     const uint8_t activeType = getActiveType();
     if (activeType == BmsTypeJbd)  return jbdBms.getNtcCount();

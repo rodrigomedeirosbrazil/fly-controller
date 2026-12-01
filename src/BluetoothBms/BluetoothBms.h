@@ -38,6 +38,9 @@ public:
     // The pack's nominal capacity as configured in the BMS, mAh. 0 when not
     // connected or unknown (Daly does not report it; a JK may have it unset).
     uint32_t getDesignCapacityMah() const;
+    // JK driver diagnostics since boot (0 when JK is not the active type).
+    uint32_t getRejectedFrameCount() const;
+    uint32_t getStaleClearCount() const;
     uint8_t getTempCount() const;
     int16_t getTempCelsius(uint8_t index) const;
 

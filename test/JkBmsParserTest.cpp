@@ -147,6 +147,9 @@ int main() {
             0xFF, 0x0C, 0x01, 0x0D, 0x01, 0x0D, 0xFF, 0x0C
         };
         memcpy(buf, prefix, sizeof(prefix));
+        // The pack-voltage field must confirm the aggregate base: 3327 + 3329 +
+        // 3329 + 3327 mV.
+        putLE32(buf, JK_PACK_VOLTAGE_OFFSET, 13312);
         buf[JK_TEST_FRAME_LEN - 1] = jkComputeChecksum(buf, JK_TEST_FRAME_LEN - 1);
 
         JkBmsData d = {};
@@ -386,19 +389,64 @@ int main() {
         cout << "PASS: test_short_frame_leaves_capacity_zero\n";
     }
 
-    {   // test_capacity_zero_when_scan_misses: the pack-voltage field does not match
-        // the cell sum, so the parser falls back to the fixed base. Voltage, SoC etc.
-        // still decode there, but a guessed base must not yield a capacity.
+    {   // test_scan_miss_rejected
         uint8_t f[JK_TEST_FRAME_LEN];
         makeCellInfoFrame(f, sizeof(f), JkProtocol_24S, -5000, 55, 250, 260,
                           14, 3700, 9900, 18000);
         putLE32(f, JK_PACK_VOLTAGE_OFFSET, 30000);   // far from 14 * 3700
         JkBmsData d = {};
-        assert(jkParseCellInfo(f, sizeof(f), JkProtocol_24S, &d));
-        assert(d.socPercent == 55);                  // fallback base still decodes
-        assert(d.remainingCapacityMah == 0);
-        assert(d.nominalCapacityMah   == 0);
-        cout << "PASS: test_capacity_zero_when_scan_misses\n";
+        JkParseResult r = JkParseResult::Ok;
+        assert(!jkParseCellInfo(f, sizeof(f), JkProtocol_24S, &d, &r));
+        assert(r == JkParseResult::ScanMiss);
+        cout << "PASS: test_scan_miss_rejected\n";
+    }
+    {   // test_zero_cells_rejected
+        uint8_t f[JK_TEST_FRAME_LEN];
+        makeCellInfoFrame(f, sizeof(f), JkProtocol_24S, -5000, 55, 250, 260,
+                          14, 3700, 9900, 18000);
+        putLE16(f, JK_CELL_BASE_OFFSET, 0);
+        JkBmsData d = {};
+        JkParseResult r = JkParseResult::Ok;
+        assert(!jkParseCellInfo(f, sizeof(f), JkProtocol_24S, &d, &r));
+        assert(r == JkParseResult::ScanMiss);
+        cout << "PASS: test_zero_cells_rejected\n";
+    }
+    {   // test_implausible_current_rejected
+        const int32_t bad[] = {2000000, INT32_MIN};
+        for (int32_t c : bad) {
+            uint8_t f[JK_TEST_FRAME_LEN];
+            makeCellInfoFrame(f, sizeof(f), JkProtocol_24S, c, 55, 250, 260,
+                              14, 3700, 9900, 18000);
+            JkBmsData d = {};
+            JkParseResult r = JkParseResult::Ok;
+            assert(!jkParseCellInfo(f, sizeof(f), JkProtocol_24S, &d, &r));
+            assert(r == JkParseResult::ImplausibleCurrent);
+        }
+        cout << "PASS: test_implausible_current_rejected\n";
+    }
+    {   // test_spliced_garbage_current_rejected
+        uint8_t f[JK_TEST_FRAME_LEN];
+        makeCellInfoFrame(f, sizeof(f), JkProtocol_24S, -5000, 55, 250, 260,
+                          14, 3700, 9900, 18000);
+        putLE32(f, JK_PACK_CURRENT_OFFSET, 0x7FFFFFFFu);
+        f[JK_TEST_FRAME_LEN - 1] = jkComputeChecksum(f, JK_TEST_FRAME_LEN - 1);
+        assert(jkValidateChecksum(f, JK_TEST_FRAME_LEN));
+        JkBmsData d = {};
+        JkParseResult r = JkParseResult::Ok;
+        assert(!jkParseCellInfo(f, sizeof(f), JkProtocol_24S, &d, &r));
+        assert(r == JkParseResult::ImplausibleCurrent);
+        cout << "PASS: test_spliced_garbage_current_rejected\n";
+    }
+    {   // test_negative_current_accepted
+        uint8_t f[JK_TEST_FRAME_LEN];
+        makeCellInfoFrame(f, sizeof(f), JkProtocol_24S, -50000, 55, 250, 260,
+                          14, 3700, 9900, 18000);
+        JkBmsData d = {};
+        JkParseResult r = JkParseResult::TooShort;
+        assert(jkParseCellInfo(f, sizeof(f), JkProtocol_24S, &d, &r));
+        assert(r == JkParseResult::Ok);
+        assert(d.packCurrentMilliAmps == -50000);
+        cout << "PASS: test_negative_current_accepted\n";
     }
 
     cout << "\nAll JkBmsParser tests passed.\n";
