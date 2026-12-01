@@ -34,7 +34,8 @@ JkBms::JkBms()
       connectQueue_(nullptr), connectTaskHandle_(nullptr), stateMutex_(nullptr),
       connectSessionId_(0),
       state_(Idle), initialized_(false), enabled_(false), connected_(false),
-      lastConnectAttempt_(0), lastRequestMillis_(0), lastCellDataMillis_(0),
+      lastConnectAttempt_(0), lastRequestMillis_(0), lastCellFrameReceivedMs_(0),
+      lastCellFrameAcceptedMs_(0), rejectedFrames_(0), staleClears_(0),
       deviceInfoRequested_(false), hasCellData_(false),
       rxLen_(0), protocol_(JkProtocol_32S)
 {
@@ -107,7 +108,8 @@ void JkBms::applyResetConnectionLocked() {
     rxLen_               = 0;
     deviceInfoRequested_ = false;
     hasCellData_         = false;
-    lastCellDataMillis_  = 0;
+    lastCellFrameReceivedMs_ = 0;
+    lastCellFrameAcceptedMs_ = 0;
     memset(&data_, 0, sizeof(data_));
     state_               = Idle;
 }
@@ -312,6 +314,17 @@ void JkBms::update() {
 
             processRxBuffer();
 
+            // Drop readings once no frame has been accepted for STALE_TIMEOUT_MS.
+            if (data_.valid
+                && (millis() - lastCellFrameAcceptedMs_ >= STALE_TIMEOUT_MS)) {
+                xSemaphoreTake(stateMutex_, portMAX_DELAY);
+                memset(&data_, 0, sizeof(data_));
+                hasCellData_ = false;
+                staleClears_++;
+                xSemaphoreGive(stateMutex_);
+                DEBUG_PRINTLN("[JK] Cell data stale, readings cleared");
+            }
+
             // Send 0x97 device info once right after subscribing
             if (!deviceInfoRequested_) {
                 deviceInfoRequested_ = true;
@@ -326,8 +339,8 @@ void JkBms::update() {
             // only re-kick if the stream stalls (no frame for CELL_STREAM_TIMEOUT_MS).
             {
                 const unsigned long now = millis();
-                const bool streamStalled = (lastCellDataMillis_ == 0)
-                    || (now - lastCellDataMillis_ >= CELL_STREAM_TIMEOUT_MS);
+                const bool streamStalled = (lastCellFrameReceivedMs_ == 0)
+                    || (now - lastCellFrameReceivedMs_ >= CELL_STREAM_TIMEOUT_MS);
                 if (streamStalled && (now - lastRequestMillis_ >= REQUEST_INTERVAL_MS)) {
                     lastRequestMillis_ = now;
                     sendCommand(JK_CMD_CELL_INFO);
@@ -406,6 +419,10 @@ void JkBms::processRxBuffer() {
         // Validate checksum (sum of bytes 0..298 == byte 299)
         if (!jkValidateChecksum(rxBuffer_, JK_FRAME_LENGTH)) {
             DEBUG_PRINTLN("[JK] Invalid checksum, resyncing");
+            // Counting rule: a bad checksum at a position that has the header
+            // is one lost frame (the resync then skips to the next header), so
+            // it counts once; parser rejections count in the branch below.
+            rejectedFrames_++;
             memmove(rxBuffer_, rxBuffer_ + 1, rxLen_ - 1);
             rxLen_ -= 1;
             continue;
@@ -433,10 +450,12 @@ void JkBms::processRxBuffer() {
             printFrameHex(rxBuffer_, JK_FRAME_LENGTH);
 #endif
             JkBmsData parsed = {};
-            if (jkParseCellInfo(rxBuffer_, JK_FRAME_LENGTH, protocol_, &parsed)) {
+            lastCellFrameReceivedMs_ = millis();
+            JkParseResult parseResult = JkParseResult::Ok;
+            if (jkParseCellInfo(rxBuffer_, JK_FRAME_LENGTH, protocol_, &parsed, &parseResult)) {
                 data_ = parsed;
                 hasCellData_ = true;
-                lastCellDataMillis_ = millis();
+                lastCellFrameAcceptedMs_ = lastCellFrameReceivedMs_;
                 DEBUG_PRINT("[JK] V=");
                 DEBUG_PRINT(data_.packVoltageMilliVolts);
                 DEBUG_PRINT("mV I=");
@@ -445,6 +464,9 @@ void JkBms::processRxBuffer() {
                 DEBUG_PRINT(data_.socPercent);
                 DEBUG_PRINT("% cells=");
                 DEBUG_PRINTLN(data_.cellCount);
+            } else {
+                rejectedFrames_++;
+                DEBUG_PRINTLN("[JK] Cell frame rejected");
             }
         }
 

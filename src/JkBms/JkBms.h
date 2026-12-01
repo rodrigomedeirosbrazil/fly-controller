@@ -48,6 +48,11 @@ public:
     uint32_t getDesignCapacityMah()     const { return data_.nominalCapacityMah; }
     int16_t  getTempCelsius(uint8_t index) const;
 
+    // Cumulative since boot: checksum failures (one per lost frame) plus parser
+    // rejections, and the number of times stale readings were cleared.
+    uint32_t getRejectedFrameCount() const { return rejectedFrames_; }
+    uint32_t getStaleClearCount()    const { return staleClears_; }
+
     uint16_t getCellVoltageMilliVolts(uint8_t index) const;
     uint16_t getCellMinMilliVolts()   const;
     uint16_t getCellMaxMilliVolts()   const;
@@ -71,7 +76,14 @@ private:
     String            macAddress_;
     unsigned long     lastConnectAttempt_;
     unsigned long     lastRequestMillis_;
-    unsigned long     lastCellDataMillis_;
+    // Last checksum-valid cell-info frame, accepted or not: drives the 0x96
+    // re-kick, so a JK that streams only rejected frames is not re-kicked (it
+    // beeps on each command).
+    unsigned long     lastCellFrameReceivedMs_;
+    // Last frame the parser accepted: drives the stale clear.
+    unsigned long     lastCellFrameAcceptedMs_;
+    uint32_t          rejectedFrames_;
+    uint32_t          staleClears_;
     bool              deviceInfoRequested_;
     bool              hasCellData_;
 
@@ -80,6 +92,8 @@ private:
     // Once cell-info frames are streaming, the BMS pushes them on its own. Only
     // re-request (which makes the JK beep on each command) if the stream stalls.
     static const unsigned long CELL_STREAM_TIMEOUT_MS = 3000;
+    // No accepted frame for this long: the decoded readings are cleared.
+    static const unsigned long STALE_TIMEOUT_MS = 10000;
 
     uint8_t   rxBuffer_[JK_RX_BUFFER_SIZE];
     size_t    rxLen_;
