@@ -5,6 +5,8 @@
 #include <stddef.h>
 #include <string.h>
 
+#include "../Telemetry/CurrentPlausibility.h"
+
 // ── Limits ────────────────────────────────────────────────────────────────────
 
 #define JK_MAX_CELLS 32
@@ -164,12 +166,30 @@ static inline bool jkValidateChecksum(const uint8_t* buf, size_t frameSize) {
 
 // ── Cell info parsing ─────────────────────────────────────────────────────────
 
+// Why jkParseCellInfo refused a frame.
+enum class JkParseResult : uint8_t {
+    Ok = 0,
+    TooShort,           // fewer bytes than a full JK02 frame
+    ScanMiss,           // no uint32 matched the cell sum (base unconfirmed)
+    ImplausibleCurrent  // current field outside +-BATTERY_CURRENT_PLAUSIBLE_MAX_MA
+};
+
 // Parse a complete, checksum-validated 0x02 (cell info) frame into JkBmsData.
-// All field offsets are relative to the frame start (buf[0]). Returns false if
-// the buffer is shorter than a full JK02 frame.
+// All field offsets are relative to the frame start (buf[0]). Returns true when
+// *out is usable; on false the caller must not use *out and `result` (when
+// given) says why. A frame is accepted only when the aggregate-block base was
+// confirmed by the pack-voltage scan and the current is plausible: a guessed
+// base or a spliced current field must never reach the coulomb count.
 static inline bool jkParseCellInfo(const uint8_t* buf, size_t frameSize,
-                                    JkProtocol protocol, JkBmsData* out) {
-    if (frameSize < JK_FRAME_LENGTH) return false;
+                                    JkProtocol protocol, JkBmsData* out,
+                                    JkParseResult* result = nullptr) {
+    (void)protocol;  // the scan finds the base; the hint is no longer a fallback
+    JkParseResult r = JkParseResult::Ok;
+    if (result) *result = r;
+    if (frameSize < JK_FRAME_LENGTH) {
+        if (result) *result = JkParseResult::TooShort;
+        return false;
+    }
 
     // Cell voltages: buf[JK_CELL_BASE_OFFSET + i*2], LE uint16, mV. The cell
     // array always starts at offset 6 (no protocol offset). Scan until a value
@@ -192,10 +212,9 @@ static inline bool jkParseCellInfo(const uint8_t* buf, size_t frameSize,
     // constant (current = base+8, temps = base+12/+14, SoC = base+23). The
     // pack-voltage field equals the sum of the series cells (a physical
     // invariant) and cells decode reliably, so find the base by scanning for the
-    // uint32 closest to the cell sum.
+    // uint32 closest to the cell sum. No match means the frame is refused.
     size_t   packPos  = 0;
     uint32_t bestDiff = 0xFFFFFFFFu;
-    bool     scanMatched = true;
     if (cellSum > 0) {
         for (size_t o = JK_CELL_BASE_OFFSET; o + JK_SOC_DELTA < frameSize; o++) {
             const uint32_t v = jkGet32LE(buf, o);
@@ -205,19 +224,19 @@ static inline bool jkParseCellInfo(const uint8_t* buf, size_t frameSize,
     }
 
     if (bestDiff > JK_PACK_MATCH_TOLERANCE_MV) {
-        // Scan inconclusive — fall back to the protocol hint's fixed base offset.
-        packPos = JK_PACK_VOLTAGE_OFFSET + jkProtocolOffset(protocol);
-        scanMatched = false;
+        if (result) *result = JkParseResult::ScanMiss;
+        return false;
     }
 
-    if (packPos + JK_SOC_DELTA >= frameSize) {
-        // No room for the aggregate block; report cells only.
-        out->valid = (cellCount > 0);
-        return out->valid;
+    uint32_t currentAbsMa = 0;
+    const int32_t currentMa = (int32_t)jkGet32LE(buf, packPos + JK_CURRENT_DELTA);
+    if (!currentMagnitudeMa((int64_t)currentMa, &currentAbsMa)) {
+        if (result) *result = JkParseResult::ImplausibleCurrent;
+        return false;
     }
 
     out->packVoltageMilliVolts = jkGet32LE(buf, packPos);
-    out->packCurrentMilliAmps  = (int32_t)jkGet32LE(buf, packPos + JK_CURRENT_DELTA);
+    out->packCurrentMilliAmps  = currentMa;
     out->tempsCelsius[0]       = (int16_t)jkGet16LE(buf, packPos + JK_TEMP1_DELTA) / 10;
     out->tempsCelsius[1]       = (int16_t)jkGet16LE(buf, packPos + JK_TEMP2_DELTA) / 10;
     out->tempCount             = 2;
@@ -225,11 +244,9 @@ static inline bool jkParseCellInfo(const uint8_t* buf, size_t frameSize,
 
     // The capacity pair sits right after SoC. Firmware whose aggregate block
     // ends earlier still reports everything above; capacity reads as unknown.
-    // It is read only from a scan-matched base: a guessed base could yield a
-    // stable in-range constant that BmsCapacitySync would persist to NVS.
     out->remainingCapacityMah = 0;
     out->nominalCapacityMah   = 0;
-    if (scanMatched && packPos + JK_NOMINAL_CAPACITY_DELTA + 3 < frameSize) {
+    if (packPos + JK_NOMINAL_CAPACITY_DELTA + 3 < frameSize) {
         out->remainingCapacityMah = jkGet32LE(buf, packPos + JK_REMAINING_CAPACITY_DELTA);
         out->nominalCapacityMah   = jkGet32LE(buf, packPos + JK_NOMINAL_CAPACITY_DELTA);
     }
