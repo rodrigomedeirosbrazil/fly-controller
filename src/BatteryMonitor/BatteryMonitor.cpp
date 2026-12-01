@@ -27,14 +27,36 @@ void BatteryMonitor::init() {
 void BatteryMonitor::update(bool motorRunning) {
     updateUsableCapacity();
 
-    const BatteryRecalibrationInput in = {millis(), motorRunning, telemetry.isBatteryVoltageValid()};
+    const BatteryRecalibrationInput in = {millis(), motorRunning, telemetry.isBatteryVoltageValid(),
+                                          telemetry.getBatteryVoltageMilliVolts()};
     const BatteryRecalibration action = recalibration.tick(in);
-    if (action == BatteryRecalibration::Boot) {
-        recalibrateFromVoltage(true);
-        coulombRemainderMaMs = 0;
-    } else if (action == BatteryRecalibration::Rest) {
-        recalibrateFromVoltage(!isCurrentAvailable());
-        coulombRemainderMaMs = 0;
+    if (action != BatteryRecalibration::None) {
+        const uint32_t before = remainingMilliAh;
+        if (action == BatteryRecalibration::Boot) {
+            recalibrateFromVoltage(true);
+            coulombRemainderMaMs = 0;
+        } else if (action == BatteryRecalibration::Rest) {
+            recalibrateFromVoltage(!isCurrentAvailable());
+            coulombRemainderMaMs = 0;
+        } else if (action == BatteryRecalibration::LongRest) {
+            // Upward correction of a grossly low count; without a current
+            // source the Rest/Boot path already trusts the voltage fully.
+            if (isCurrentAvailable() && telemetry.isBatteryVoltageValid()) {
+                const uint32_t voltageBased = remainingMahFromScaledSoc(
+                    scaledSocFromVoltage(telemetry.getBatteryVoltageMilliVolts()));
+                if (longRestShouldCorrectUp(remainingMilliAh, voltageBased, usableCapacityMilliAh)) {
+                    remainingMilliAh = voltageBased;
+                    if (remainingMilliAh > batteryCapacityMilliAh) {
+                        remainingMilliAh = batteryCapacityMilliAh;
+                    }
+                }
+            }
+            coulombRemainderMaMs = 0;
+        }
+        if (remainingMilliAh != before) {
+            lastRecalibration = action;
+            lastRecalibrationDeltaMah = (int32_t)remainingMilliAh - (int32_t)before;
+        }
     }
 
     updateCoulombCount();

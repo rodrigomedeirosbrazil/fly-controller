@@ -3,6 +3,7 @@
 
 #include <Arduino.h>
 #include "BatteryRecalibrationLogic.h"
+#include "LongRestCorrection.h"
 
 class BatteryMonitor {
 public:
@@ -32,6 +33,10 @@ public:
     void setBmsCapacity(uint16_t mAh);
     uint16_t getBmsCapacity() const;   // Adopted BMS capacity, 0 = none this boot
     void resetToFullCharge();          // Reset to 100% charge
+    // Last recalibration (Boot/Rest/LongRest) that changed the remaining mAh,
+    // with the signed change. None / 0 until one has.
+    BatteryRecalibration getLastRecalibration() const { return lastRecalibration; }
+    int32_t getLastRecalibrationDeltaMah() const { return lastRecalibrationDeltaMah; }
 
 private:
     // Coulomb counting state
@@ -42,6 +47,8 @@ private:
     uint32_t remainingMilliAh;         // Remaining capacity in mAh
     unsigned long lastCoulombTs;       // Timestamp of last Coulomb update
     uint64_t coulombRemainderMaMs;     // Remainder accumulator (mA*ms) for precision
+    BatteryRecalibration lastRecalibration = BatteryRecalibration::None;
+    int32_t lastRecalibrationDeltaMah = 0;
     BatteryRecalibrationLogic recalibration;  // Boot / rest recalibration timing
 
     // Internal methods
