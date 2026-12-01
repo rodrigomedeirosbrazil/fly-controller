@@ -75,10 +75,13 @@ void Telemetry::init() {
 #endif
 }
 
+static CurrentRejectCounter s_currentRejects;
+
 void Telemetry::update() {
     if (s_backend_ptr && s_backend_ptr->update) {
         s_backend_ptr->update();
     }
+    s_currentRejects.observe(selectCurrent().implausible);
 }
 
 bool Telemetry::hasData() const {
@@ -97,12 +100,18 @@ uint16_t Telemetry::getBatteryVoltageMilliVolts() const {
 }
 
 uint32_t Telemetry::getBatteryCurrentMilliAmps() const {
-    uint32_t a = s_backend_ptr && s_backend_ptr->getBatteryCurrentMilliAmps ? s_backend_ptr->getBatteryCurrentMilliAmps() : 0;
-    if (a == 0 && bluetoothBms.hasData()) {
-        int32_t bmsMa = bluetoothBms.getPackCurrentMilliAmps();
-        return (uint32_t)(bmsMa < 0 ? -bmsMa : bmsMa);
-    }
-    return a;
+    return selectCurrent().ma;
+}
+
+uint32_t Telemetry::getRejectedCurrentCount() const {
+    return s_currentRejects.count();
+}
+
+BatteryCurrentSelection Telemetry::selectCurrent() const {
+    const uint32_t backendMa = s_backend_ptr && s_backend_ptr->getBatteryCurrentMilliAmps
+        ? s_backend_ptr->getBatteryCurrentMilliAmps() : 0;
+    return selectBatteryCurrentMa(backendMa, bluetoothBms.hasData(),
+                                  bluetoothBms.getPackCurrentMilliAmps());
 }
 
 bool Telemetry::isRpmFresh() const {
