@@ -73,7 +73,7 @@
 #define JK_NOMINAL_CAPACITY_DELTA   (JK_NOMINAL_CAPACITY_OFFSET - JK_PACK_VOLTAGE_OFFSET)    // 28
 
 // The pack-voltage field tracks the cell sum within measurement noise; accept a
-// scan match only within this margin (else fall back to the fixed base offset).
+// scan match only within this margin (else the frame is rejected as ScanMiss).
 #define JK_PACK_MATCH_TOLERANCE_MV 5000
 
 // ── Types ─────────────────────────────────────────────────────────────────────
