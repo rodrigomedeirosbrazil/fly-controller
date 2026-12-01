@@ -12,7 +12,7 @@ public:
 private:
     unsigned long lastUpdate;
     static const unsigned long UPDATE_INTERVAL = 1000;
-    static const size_t LINE_BUFFER_SIZE = 224;
+    static const size_t LINE_BUFFER_SIZE = 320;
     bool wasArmed;
 
     void writeBatteryInfo(char* data, size_t size, size_t& used);
@@ -22,6 +22,7 @@ private:
     void writeBmsInfo(char* data, size_t size, size_t& used);
     void writeRemainingTime(char* data, size_t size, size_t& used);
     void writeCurrentMilliAmps(char* data, size_t size, size_t& used);
+    void writeDiagnostics(char* data, size_t size, size_t& used);
     void writeDisarmLine();
 };
 

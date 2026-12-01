@@ -141,6 +141,10 @@ All tunable parameters live in `Settings/` and are stored via `ESP32 Preferences
 
 Sound plays only while armed, reusing `TempProtectionAlertLogic`'s cadence (0, 10, 30, 60 s, then every 60 s, and a rising "all clear" motif when the mask returns to zero) with its own motif (`SoundEvent::BmsAlert`, three long 2200 Hz pulses) The bitmask is exposed by `getActiveAlerts()` regardless of armed state. **These alerts never reach `Power`: they never limit the motor and never disarm.** The decision logic is `src/BmsAlert/BmsAlertLogic.h`, host-tested in `test/BmsAlertLogicTest.cpp`.
 
+## Coulomb count hardening
+
+A bad reading must not zero the count. Battery current above 1000 A (`BATTERY_CURRENT_PLAUSIBLE_MAX_MA`, inclusive, all boards) is dropped by the guard in `Telemetry` (`CurrentPlausibility.h`) and counted; an implausible backend value never falls through to the BMS. A JK frame with an unconfirmed base offset or an implausible current is rejected and counted, and JK readings clear after 10 s without an accepted frame. Boot recalibration waits for a settled voltage (within 300 mV, at most 10 s) instead of firing blindly at 2 s. After 5 min of continued quiet, repeating every 5 min, a count more than 20 points of usable capacity below the voltage estimate is corrected upward (`LongRestCorrection.h`); normal post-flight recovery below that gap is ignored. Diagnostics are CSV-only columns (see `docs/XCTOD-PROTOCOL.md`). Nothing here is hardware-validated yet.
+
 ## Power alert
 
 The `PowerAlert` component reports which limiters are cutting power via `TELEMETRY.limitCauses` (battery voltage, motor temp, ESC temp). It exposes `getActiveCauses()` only: its 10 s re-fire (beeps) is driven by `PowerAlertLogic`'s `PeriodicTrigger`, and there is no sequence counter for clients. See `PowerAlert/` for the component and `PowerAlertLogic.h` for the host-testable timing logic.

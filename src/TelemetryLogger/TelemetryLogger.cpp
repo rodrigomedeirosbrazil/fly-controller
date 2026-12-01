@@ -9,6 +9,7 @@
 #include "../Logger/Logger.h"
 #include "../BluetoothBms/BluetoothBms.h"
 #include "../DisarmReason.h"
+#include <esp_system.h>
 #include <cstdarg>
 #include <cstdio>
 
@@ -50,7 +51,7 @@ TelemetryLogger::TelemetryLogger() {
 }
 
 void TelemetryLogger::init() {
-    logger.setHeader("battery_percent_cc,battery_percent_voltage,voltage,power_kw,throttle_percent,throttle_raw,power_percent,motor_temp,motor_temp_src,rpm,esc_current,esc_temp,battery_temp_max,cell_voltage_min_mv,cell_voltage_max_mv,disarm_reason,remaining_min,esc_current_ma");
+    logger.setHeader("battery_percent_cc,battery_percent_voltage,voltage,power_kw,throttle_percent,throttle_raw,power_percent,motor_temp,motor_temp_src,rpm,esc_current,esc_temp,battery_temp_max,cell_voltage_min_mv,cell_voltage_max_mv,disarm_reason,remaining_min,esc_current_ma,uptime_s,reset_reason,remaining_mah,capacity_mah,last_recal,last_recal_delta_mah,bms_rejected,current_rejected,bms_stale_clears");
 }
 
 void TelemetryLogger::handle() {
@@ -76,6 +77,7 @@ void TelemetryLogger::handle() {
     appendToBuffer(data, sizeof(data), used, ","); // disarm_reason: blank on regular rows
     writeRemainingTime(data, sizeof(data), used);
     writeCurrentMilliAmps(data, sizeof(data), used);
+    writeDiagnostics(data, sizeof(data), used);
     appendToBuffer(data, sizeof(data), used, "\r\n");
 
     logger.log(data);
@@ -93,6 +95,7 @@ void TelemetryLogger::writeDisarmLine() {
     appendToBuffer(data, sizeof(data), used, "%s", disarmReasonCode(throttle.getDisarmReason()));
     appendToBuffer(data, sizeof(data), used, ","); // remaining_min: blank on the disarm row
     appendToBuffer(data, sizeof(data), used, ","); // esc_current_ma: blank on the disarm row
+    appendToBuffer(data, sizeof(data), used, ",,,,,,,,,"); // 9 diagnostic columns: blank on the disarm row
     appendToBuffer(data, sizeof(data), used, "\r\n");
 
     logger.logFinalLine(data);
@@ -212,4 +215,19 @@ void TelemetryLogger::writeCurrentMilliAmps(char* data, size_t size, size_t& use
     if (isCurrentAvailable()) {
         appendToBuffer(data, size, used, "%lu", (unsigned long) telemetry.getBatteryCurrentMilliAmps());
     }
+}
+
+void TelemetryLogger::writeDiagnostics(char* data, size_t size, size_t& used) {
+    // Last nine columns, after esc_current_ma. Counters are cumulative since
+    // boot; they exist to tell a bad frame, a stalled BMS stream and a
+    // recalibration apart when a count jumps.
+    appendToBuffer(data, size, used, ",%lu", (unsigned long) (millis() / 1000));
+    appendToBuffer(data, size, used, ",%d", (int) esp_reset_reason());
+    appendToBuffer(data, size, used, ",%u", (unsigned) batteryMonitor.getRemainingMah());
+    appendToBuffer(data, size, used, ",%u", (unsigned) batteryMonitor.getCapacity());
+    appendToBuffer(data, size, used, ",%d", (int) batteryMonitor.getLastRecalibration());
+    appendToBuffer(data, size, used, ",%ld", (long) batteryMonitor.getLastRecalibrationDeltaMah());
+    appendToBuffer(data, size, used, ",%lu", (unsigned long) bluetoothBms.getRejectedFrameCount());
+    appendToBuffer(data, size, used, ",%lu", (unsigned long) telemetry.getRejectedCurrentCount());
+    appendToBuffer(data, size, used, ",%lu", (unsigned long) bluetoothBms.getStaleClearCount());
 }

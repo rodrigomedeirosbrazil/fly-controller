@@ -103,10 +103,27 @@ differs from the BLE sentence in five ways:
 4. `remaining_min` (field 17 here) is the CSV's **second to last** column,
    after `disarm_reason`, so it sits at a different column position. It is
    blank on the final disarm row.
-5. `esc_current_ma` is the CSV's **last** column, after `remaining_min`:
-   the battery current as an integer in mA (the `esc_current` column keeps
-   whole amps). Blank without a current reading and on the final disarm
-   row. It has no `$XCTOD` counterpart.
+5. `esc_current_ma` follows `remaining_min`: the battery current as an
+   integer in mA (the `esc_current` column keeps whole amps). Blank without
+   a current reading and on the final disarm row. It has no `$XCTOD`
+   counterpart. It is **no longer the last column**: nine diagnostic columns
+   follow it (item 6).
+6. Nine CSV-only diagnostic columns, appended after `esc_current_ma` in this
+   order, all blank on the final disarm row and with no `$XCTOD` counterpart.
+   The counters are cumulative since boot:
+   - `uptime_s`: seconds since boot.
+   - `reset_reason`: the ESP-IDF `esp_reset_reason()` integer (1 power-on,
+     3 software, 4 panic, 7/8 watchdog, 9 brownout).
+   - `remaining_mah`: coulomb-count usable mAh remaining.
+   - `capacity_mah`: capacity in use (BMS-reported, else configured).
+   - `last_recal`: the last recalibration kind, as the `BatteryRecalibration`
+     enum integer.
+   - `last_recal_delta_mah`: signed change in mAh that recalibration made.
+   - `bms_rejected`: BMS frames rejected by the JK acceptance rules.
+   - `current_rejected`: episodes of an implausible battery current
+     (above 1000 A) dropped by the guard.
+   - `bms_stale_clears`: times the JK readings were cleared for going stale
+     (10 s without an accepted frame).
 
 ## Breaking changes
 
