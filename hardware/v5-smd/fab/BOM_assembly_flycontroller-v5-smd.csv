@@ -1,0 +1,21 @@
+Qty per board,Designators,Value,Description,Package,Manufacturer,Manufacturer part #,LCSC # (reference),Substitute allowed,Assemble,Notes
+5,C1 C2 C7 C8 C9,100nF 50V,"MLCC capacitor, 0805",C0805,YAGEO,CC0805KRX7R9BB104,C49678,"Yes: same value, 0805, X7R/X5R, same or higher voltage","YES (SMD, top)",
+1,C4,22uF 25V,"MLCC capacitor, 0805",C0805,Samsung Electro-Mechanics,CL21A226MAQNNNE,C45783,"Yes: same value, 0805, X7R/X5R, same or higher voltage","YES (SMD, top)",
+1,D3,1N4148W,"Switching diode, SOD-123",SOD-123,,1N4148W,C81598,"Yes: 1N4148W equivalent, SOD-123","YES (SMD, top)","Polarized: cathode (band) on the LEFT pad, see drawing"
+1,Q1,S8050,"NPN transistor, SOT-23",SOT-23,JSCJ,S8050 J3Y,C2146,"Yes: NPN SOT-23, pinout 1 = B, 2 = E, 3 = C, Ic >= 200 mA (e.g. MMBT3904)","YES (SMD, top)","Polarized: pin 1 (base) top-left, see drawing"
+2,R1 R2,4K7,"Thick film resistor, 0805, 1 %",R0805,UNI-ROYAL,0805W8F4701T5E,C17673,"Yes: same value, 0805, 1 %, >= 150 V","YES (SMD, top)",
+1,R3,1K,"Thick film resistor, 0805, 1 %",R0805,UNI-ROYAL,0805W8F1001T5E,C17513,"Yes: same value, 0805, 1 %, >= 150 V","YES (SMD, top)",
+1,R4,330R,"Thick film resistor, 0805, 1 %",R0805,UNI-ROYAL,0805W8F3300T5E,C17630,"Yes: same value, 0805, 1 %, >= 150 V","YES (SMD, top)",
+2,R5 R9,100K,"Thick film resistor, 0805, 1 %",R0805,UNI-ROYAL,0805W8F1003T5E,C149504,"Yes: same value, 0805, 1 %, >= 150 V","YES (SMD, top)",
+4,R6 R7 R11 R14,10K,"Thick film resistor, 0805, 1 %",R0805,UNI-ROYAL,0805W8F1002T5E,C17414,"Yes: same value, 0805, 1 %, >= 150 V","YES (SMD, top)",
+1,R8,120R,"Thick film resistor, 0805, 1 %",R0805,UNI-ROYAL,0805W8F1200T5E,C17437,"Yes: same value, 0805, 1 %, >= 150 V","YES (SMD, top)",
+2,R10 R17,180K,"Thick film resistor, 0805, 1 %",R0805,UNI-ROYAL,0805W8F1803T5E,C17501,"Yes: same value, 0805, 1 %, >= 150 V","YES (SMD, top)",Battery divider: must be rated >= 150 V
+1,ADS1,ADS1115IDGSR,"16-bit ADC, I2C, 4 channels",VSSOP-10 (0.5 mm pitch),Texas Instruments,ADS1115IDGSR,C37593,No,"YES (SMD, top)","Polarized: pin 1 bottom-left, see drawing"
+1,CAN,SN65HVD230DR,"CAN transceiver, 3.3 V",SOIC-8,Texas Instruments,SN65HVD230DR,C12084,No,"YES (SMD, top)","Polarized: pin 1 bottom-left, see drawing"
+,ESP1-C3,,ESP32-C3 Super Mini module (SMD pads),Module,,,,,NO - DNP (customer hand-solders),
+,BZ1,,Buzzer 12 mm,Through-hole,,,,,NO - DNP (customer hand-solders),
+,C5,,"Electrolytic 10 uF 160 V, radial",Through-hole,,,,,NO - DNP (customer hand-solders),
+,VBAT PWM ESC MOT,,2-pin 2.54 mm locking headers,Through-hole,,,,,NO - DNP (customer hand-solders),
+,THROTTLE,,4-pin 2.54 mm header,Through-hole,,,,,NO - DNP (customer hand-solders),
+,CANBUS,,3-pin 2.54 mm header,Through-hole,,,,,NO - DNP (customer hand-solders),
+,VIN GNDIN 12VOUT 12GNDOUT 12VIN 12GNDIN 3VOUT 3VGNDOUT,,Pads for the two step-down modules,Through-hole,,,,,NO - DNP (customer hand-solders),

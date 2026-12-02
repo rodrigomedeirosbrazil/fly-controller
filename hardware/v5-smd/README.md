@@ -12,6 +12,8 @@ Standard on 2026-12-02 (DRC: 0 errors). **Not fabricated yet.**
 | `preview_v5-smd.png` | Render (red = top, blue = bottom, orange = battery voltage, green = vias) |
 | `fab/BOM_flycontroller-v5-smd.csv` | JLCPCB BOM, 13 lines, 23 parts. Use this one, not an EasyEDA BOM export: the ADS1115 footprint kept from v4 still carries the automotive `ADS1115BQDGSRQ1` attributes |
 | `fab/CPL_flycontroller-v5-smd.csv` | JLCPCB placement, generated from the same part list as the PCB. Use this one, not an EasyEDA export (which gives rotation 0 for every scripted part) |
+| `fab/BOM_assembly_flycontroller-v5-smd.csv` | BOM for any assembler: manufacturer part numbers, quantity per board, allowed substitutes, DNP list |
+| `fab/assembly_flycontroller-v5-smd.pdf` (+ `.png`) | Top-view assembly drawing with pin-1 and cathode marks: the orientation reference that does not depend on a CPL rotation convention |
 | `source/PCB_flycontroller-v4_2026-11-23.json` | The v4 EasyEDA PCB export the board is generated from |
 | `tools/` | Scripts that generated and checked the files; `tools/routed.json` is the routing used |
 
@@ -70,6 +72,7 @@ on 2026-12-02 in favour of this board; it was never committed.
 python3 -I tools/gen3.py source/PCB_flycontroller-v4_2026-11-23.json <out dir>   # route (best of 9 runs)
 python3 -I tools/verify.py <out dir>/pcb_v5smd.json <out dir>
 python3 -I tools/gen_fab.py fab
+python3 -I tools/gen_assembly.py source/PCB_flycontroller-v4_2026-11-23.json fab   # assembler BOM + drawing
 python3 -I tools/regen.py source/PCB_flycontroller-v4_2026-11-23.json tools/routed.json <out dir>   # silkscreen-only changes
 ```
 
