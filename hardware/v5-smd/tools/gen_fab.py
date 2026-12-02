@@ -20,7 +20,7 @@ def rotation(p):
     if p['pkg'] in ('R0805', 'C0805'):
         return 90 if p['rot'] == 90 else 0
     if p['pkg'] == 'SOT-23':
-        return 270          # pins 1-2 on the left, pin 3 on the right
+        return 180          # pins 1-2 on the left, pin 3 on the right (270 showed pins at the bottom in the JLCPCB preview)
     return 0
 
 # v4 footprints kept as they are (EasyEDA library parts, pin 1 bottom-left = 0 degrees)

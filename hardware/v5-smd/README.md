@@ -28,10 +28,10 @@ anything else; worst case 0.74 mm), copper at least 0.3 mm from the board edge, 
 
 Checked in the JLCPCB placement preview (2026-12-02): every part lands on its pads, so the CPL
 origin (board bottom-left corner, same as the EasyEDA Pick & Place export) is right. ADS1, CAN
-and D3 are oriented right as the CPL gives them. **Q1 is not**: with `270` it shows two legs at
-the bottom; rotate it 90 degrees clockwise in the preview (two legs on the left pads, pink
-pin-1 dot top-left, single leg right). The CPL value that gives this was not read back, so the
-CPL still says `270`.
+and D3 are oriented right as the CPL gives them. Q1 was first `270`, which showed two legs at
+the bottom; it had to be turned 90 degrees clockwise (two legs on the left pads, pink pin-1 dot
+top-left, single leg right). The CPL now says `180` for it, the value the user set; check Q1
+in the preview again on the next order.
 
 Not checked:
 
