@@ -4,6 +4,7 @@
 #include <Arduino.h>
 #include "SignalArmContract.h"
 #include "TempProtectionMonitor.h"
+#include "ThermalCeilingSlew.h"
 #include "../BoardConfig.h"
 #include "../ThrottleOutput/ThrottleOutputLogic.h"
 
@@ -88,6 +89,8 @@ private:
     SignalArmContract batteryContract_;
     TempProtectionMonitor motorTempProtection_;
     TempProtectionMonitor escTempProtection_;
+    ThermalCeilingSlew motorTempCeiling_;
+    ThermalCeilingSlew escTempCeiling_;
 
     bool isMotorTempProtecting() const;
     bool isEscTempProtecting() const;
