@@ -189,6 +189,26 @@ void test_reset_clears_state() {
     cout << "PASS test_reset_clears_state" << endl;
 }
 
+void test_rearm_hot_starts_from_throttle() {
+    ThermalHoldController c;
+    uint32_t t = 0;
+    step(c, t, 125, 80);
+    assert(c.isActive());
+    for (int i = 0; i < 40; i++) { t += 500; step(c, t, 111, 80); }
+    assert(step(c, t + 500, 111, 80) <= 30);
+    c.reset();
+    assert(!c.isActive());
+    t += 10000;
+    // No history: rate 0, e = 106 - 108 < 0, ref >= 20: activates from ref + headroom.
+    assert(step(c, t, 108, 70) == 73);
+    assert(c.isActive());
+    t += 500;
+    assert(step(c, t, 111, 70) == 68);
+    t += 500;
+    assert(step(c, t, 111, 70) == 63);
+    cout << "PASS test_rearm_hot_starts_from_throttle" << endl;
+}
+
 int main() {
     test_inactive_returns_100();
     test_backstop_activation_from_reference();
@@ -202,5 +222,6 @@ int main() {
     test_long_gap_is_clamped();
     test_millis_rollover();
     test_reset_clears_state();
+    test_rearm_hot_starts_from_throttle();
     return 0;
 }

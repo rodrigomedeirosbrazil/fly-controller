@@ -8,7 +8,6 @@ using namespace std;
 #define ESC_MAX_PWM 2000
 #define BATTERY_MIN_VOLTAGE 46200  // millivolts (46.2V)
 #define BATTERY_MAX_VOLTAGE 58800  // millivolts (58.8V)
-#define MOTOR_MAX_TEMP 60
 
 // Mocked dependencies
 struct MockCanbus {
@@ -27,11 +26,6 @@ struct MockThrottle {
     int getThrottlePinMax() { return max; }
 };
 
-struct MockMotorTemp {
-    double temp = 25.0;
-    double getTemperature() { return temp; }
-};
-
 // Power class (methods copied and adapted)
 class Power {
 public:
@@ -41,7 +35,6 @@ public:
     unsigned int batteryPowerFloor;
     MockCanbus canbus;
     MockThrottle throttle;
-    MockMotorTemp motorTemp;
 
     Power() {
         lastPowerCalculationTime = 0;
@@ -57,9 +50,7 @@ public:
     }
 
     unsigned int calcPower() {
-        unsigned int batteryLimit = calcBatteryLimit();
-        unsigned int motorTempLimit = calcMotorTempLimit();
-        return std::min(batteryLimit, motorTempLimit);
+        return calcBatteryLimit();
     }
 
     unsigned int calcBatteryLimit() {
@@ -76,22 +67,6 @@ public:
         }
         batteryPowerFloor = batteryPowerFloor - STEP_DECREASE;
         return batteryPowerFloor;
-    }
-
-    unsigned int calcMotorTempLimit() {
-        double readedMotorTemp = motorTemp.getTemperature();
-        if (readedMotorTemp < MOTOR_MAX_TEMP - 10) {
-            return 100;
-        }
-        int mapped = map(
-            (double)readedMotorTemp,
-            (double)(MOTOR_MAX_TEMP - 10),
-            (double)MOTOR_MAX_TEMP,
-            100,
-            0
-        );
-        // Ensure value stays between 0 and 100
-        return constrain(mapped, 0, 100);
     }
 
     // Simple map function (like Arduino's)
@@ -137,66 +112,29 @@ void test_calcBatteryLimit() {
     std::cout << "test_calcBatteryLimit passed\n";
 }
 
-void test_calcMotorTempLimit() {
-    Power p;
-    p.motorTemp.temp = 60;
-    assert(p.calcMotorTempLimit() == 0);
-    p.motorTemp.temp = 50;
-    assert(p.calcMotorTempLimit() == 100);
-    p.motorTemp.temp = 55;
-    assert(p.calcMotorTempLimit() == 50);
-    p.motorTemp.temp = MOTOR_MAX_TEMP + 5;
-    assert(p.calcMotorTempLimit() == 0);
-    std::cout << "test_calcMotorTempLimit passed\n";
-}
-
 void test_calcPower() {
     Power p;
     // Case: all normal, no limitation
     p.canbus.ready = true;
     p.canbus.batteryVoltageMilliVolts = BATTERY_MAX_VOLTAGE;
-    p.motorTemp.temp = MOTOR_MAX_TEMP - 15;
     p.setBatteryPowerFloor(100);
     assert(p.calcPower() == 100 && "Power should be 100 when all limits are OK");
 
     // Case: battery limitation (below minimum, stepwise)
     p.canbus.batteryVoltageMilliVolts = BATTERY_MIN_VOLTAGE - 1;
     p.setBatteryPowerFloor(15);
-    p.motorTemp.temp = MOTOR_MAX_TEMP - 15;
     assert(p.calcPower() == 10 && "Power should be 10 after one step");
     assert(p.calcPower() == 5 && "Power should be 5 after two steps");
     assert(p.calcPower() == 0 && "Power should be 0 after three steps");
-
-    // Case: temperature limitation (mid range)
-    p.canbus.batteryVoltageMilliVolts = BATTERY_MAX_VOLTAGE;
-    p.setBatteryPowerFloor(100);
-    p.motorTemp.temp = MOTOR_MAX_TEMP - 5;
-    assert(p.calcPower() == 50 && "Power should be 50 when motor temp is at midpoint");
-
-    // Case: limitation by both (lowest prevails)
-    p.canbus.batteryVoltageMilliVolts = BATTERY_MIN_VOLTAGE - 1;
-    p.setBatteryPowerFloor(15);
-    p.motorTemp.temp = MOTOR_MAX_TEMP - 5;
-    assert(p.calcPower() == 10 && "Power should be 10 (battery limit < temp limit)");
-    p.setBatteryPowerFloor(5);
-    assert(p.calcPower() == 0 && "Power should be 0 (battery limit < temp limit)");
-
-    // Case: full limitation by temperature (above max)
-    p.canbus.batteryVoltageMilliVolts = BATTERY_MAX_VOLTAGE;
-    p.setBatteryPowerFloor(100);
-    p.motorTemp.temp = MOTOR_MAX_TEMP + 5;
-    assert(p.calcPower() == 0 && "Power should be 0 when temp is above max");
 
     // Case: full limitation by battery (below minimum)
     p.canbus.ready = true;
     p.canbus.batteryVoltageMilliVolts = BATTERY_MIN_VOLTAGE;
     p.setBatteryPowerFloor(0);
-    p.motorTemp.temp = MOTOR_MAX_TEMP - 15;
     assert(p.calcPower() == 0 && "Power should be 0 when battery is at min");
 
     // Case: CAN bus not ready
     p.canbus.ready = false;
-    p.motorTemp.temp = MOTOR_MAX_TEMP - 15;
     assert(p.calcPower() == 0 && "Power should be 0 when CAN bus is not ready");
 
     std::cout << "test_calcPower passed\n";
@@ -204,7 +142,6 @@ void test_calcPower() {
 
 int main() {
     test_calcBatteryLimit();
-    test_calcMotorTempLimit();
     test_calcPower();
     std::cout << "All tests passed!\n";
     return 0;
