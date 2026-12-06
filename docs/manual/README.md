@@ -101,10 +101,10 @@ Se o sensor de tensão já estiver inválido no momento de armar, o sistema arma
 O controlador reduz a potência máxima com base em três fontes: tensão da bateria, temperatura do motor e temperatura do ESC. Vale o limite mais restritivo dos três. Você pode abrir o acelerador todo, mas o ESC recebe no máximo o teto permitido.
 
 - **Bateria:** abaixo da tensão mínima configurada, a potência é reduzida progressivamente. Ao armar, o piso de potência da bateria é reajustado.
-- **Motor:** entre a temperatura de início de redução e a temperatura máxima, a potência cai de forma linear. A temperatura vem do CAN (T-Motor) ou do sensor NTC. No T-Motor, a temperatura do CAN é suavizada ao longo de alguns segundos, então o limite do motor muda de forma gradual.
+- **Motor:** o controlador segura a temperatura cerca de 4 °C abaixo da temperatura máxima configurada enquanto você pede mais potência do que o motor aguenta. O corte começa mais cedo quanto mais rápido a temperatura sobe, e não há corte preditivo com o acelerador abaixo de 20 %. Na temperatura máxima ou acima dela a potência continua caindo e pode chegar a 0 %. A temperatura vem do CAN (T-Motor) ou do sensor NTC. No T-Motor, a temperatura do CAN é suavizada ao longo de alguns segundos, então o limite do motor muda de forma gradual.
 - **ESC:** igual ao motor, com os limites do ESC. A temperatura vem do CAN (T-Motor e Hobbywing) ou do sensor analógico (XAG).
 
-O teto de potência por temperatura desce rápido quando esquenta e volta devagar quando esfria, cerca de 2 % por segundo, para a potência não oscilar com pequenas variações da leitura.
+O teto de potência por temperatura desce no máximo 10 % por segundo e volta no máximo 2 % por segundo, para a potência não oscilar com pequenas variações da leitura. O limitador fica inativo (100 %) quando você não está pedindo mais do que o motor aguenta, e é zerado a cada desarme e armamento. Se o sensor deixar de dar leitura, o teto sobe a 2 % por segundo e o motor nunca é cortado por isso.
 
 O controlador só apita enquanto está de fato cortando o acelerador, ou seja, quando você pede mais potência do que o teto permite. Se o teto está ativo mas o acelerador está abaixo dele, o app mostra a limitação e não há som. Voando junto ao teto, o aviso se repete no máximo a cada 10 segundos.
 
@@ -204,7 +204,7 @@ O painel é atualizado a cada segundo e mantém a tela acesa. Os cartões ficam 
 | **Tempo de voo** | Cronômetro do voo em minutos e segundos. Conta com o sistema armado e o motor girando. |
 | **Tempo restante** | Minutos de motor estimados. Mostra "min · tensão" quando a estimativa vem só da tensão, e "indisponível" quando não há estimativa. |
 | **Alerta** | NENHUM ALERTA, ou o alerta mais importante no momento, com "+N" se houver outros. Toque para ver todos. |
-| **Temp motor e Temp ESC** | Escala fixa de 0 a 140 °C, com a origem da leitura (CAN ou NTC). Traço âmbar no início da redução e vermelho na temperatura máxima. O arco fica âmbar na faixa de redução e vermelho a partir da máxima. |
+| **Temp motor e Temp ESC** | Escala fixa de 0 a 140 °C, com a origem da leitura (CAN ou NTC). Traço âmbar no início da redução (que não afeta mais o limitador) e vermelho na temperatura máxima. O arco fica âmbar na faixa de redução e vermelho a partir da máxima. |
 | **Aceleração** | Posição do acelerador em %. Quando a potência está limitada, um traço vermelho marca o teto. |
 | **Linha inferior** | Tensão, potência e RPM. Toque na tensão para alternar entre o pack (TENSÃO) e a célula (CÉLULA); toque na potência para alternar com a corrente (CORRENTE). |
 | **Configurações** | Barra no rodapé que abre a gaveta. Mostra quantos alertas estão ativos. |
@@ -390,13 +390,13 @@ Com um BMS JBD, JK ou ANT conectado, o controlador usa a capacidade que o BMS in
 
 | Parâmetro | Descrição | Faixa |
 |---|---|---|
-| **Motor: início da redução** | A partir desta temperatura, a potência começa a ser reduzida. | 0 a 150 °C |
-| **Motor: máximo** | Nesta temperatura, a potência é cortada. | 0 a 150 °C |
-| **ESC: início da redução** | A partir desta temperatura, a potência começa a ser reduzida. | 0 a 150 °C |
-| **ESC: máximo** | Nesta temperatura, a potência é cortada. | 0 a 150 °C |
+| **Motor: início da redução** | Não é mais usado pelo limitador de potência (continua gravado e validado). | 0 a 150 °C |
+| **Motor: máximo** | Temperatura em que o motor trabalha quando exigido: o limitador segura cerca de 4 °C abaixo dela e nunca deixa passar. | 0 a 150 °C |
+| **ESC: início da redução** | Não é mais usado pelo limitador de potência (continua gravado e validado). | 0 a 150 °C |
+| **ESC: máximo** | Temperatura em que o ESC trabalha quando exigido: o limitador segura cerca de 4 °C abaixo dela e nunca deixa passar. | 0 a 150 °C |
 | **Origem da temperatura do motor** | CAN ou NTC. Aparece só nos controladores que permitem escolher. | CAN ou NTC |
 
-A redução é linear entre o início e o máximo. O início precisa ser menor que o máximo: o app e o controlador recusam valores iguais ou invertidos. Se o controlador encontrar um par invertido gravado por um firmware antigo, ele usa os valores de fábrica para esse par.
+O limitador não usa mais o início da redução: só o máximo importa. Quem aumentou o máximo para compensar cortes antecipados (por exemplo 150 °C no T-Motor) deve revisá-lo de acordo com a especificação do motor. O início ainda precisa ser menor que o máximo: o app e o controlador recusam valores iguais ou invertidos. Se o controlador encontrar um par invertido gravado por um firmware antigo, ele usa os valores de fábrica para esse par.
 
 Esses valores são os traços âmbar e vermelho dos mostradores de temperatura no painel.
 

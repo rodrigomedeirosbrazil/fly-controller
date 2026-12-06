@@ -373,7 +373,7 @@ mid-character, so decode leniently. An index outside the list answers
 ### Configuration groups
 
 `CFG_GET` and `CFG_SET` work on whole groups, not individual keys, because
-values like the thermal reduction start and maximum are only meaningful
+values like the thermal start and maximum are only meaningful
 validated as a pair.
 
 | Group | Id | Size | Fields |
@@ -382,6 +382,8 @@ validated as a pair.
 | Thermal | 1 | 17 | `int32` motorReductionStartMc, `int32` motorMaxMc, `int32` escReductionStartMc, `int32` escMaxMc, `uint8` motorTempSource |
 | Bms | 2 | 13 | `uint8` bmsType, `uint8[6]` bmsMac, `uint16` lowCellDeltaGateMv (offset 7), `uint16` maxDeltaMv (offset 9), `int16` tempLimitC (offset 11) |
 | System | 3 | 8 | `uint8` buzzerVolume, `uint8` throttleSource (retired, always 0), `uint8[6]` remoteMac (retired, always zero) |
+
+Thermal group note: the limiter holds the motor and ESC temperature just under the two `*MaxMc` values and no longer uses `motorReductionStartMc` / `escReductionStartMc`. Those fields are still stored, returned by `CFG_GET` and validated (start below maximum, as before), but changing them has no effect on the power limit.
 
 While a BMS reports a nominal capacity (telemetry validity `BmsCapacity`) within 1000–65000 mAh, the firmware uses it for coulomb counting instead of the Power group's `capacityMah`. This is runtime only: `capacityMah` is not changed, `CFG_GET` keeps returning the configured value, and a `CFG_SET` of it is stored and used again whenever no BMS reports a capacity. A client should show `bmsDesignCapacityMah` as the capacity in use while the bit is set and the value is in range.
 

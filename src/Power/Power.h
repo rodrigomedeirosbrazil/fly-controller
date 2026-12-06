@@ -4,7 +4,7 @@
 #include <Arduino.h>
 #include "SignalArmContract.h"
 #include "TempProtectionMonitor.h"
-#include "ThermalCeilingSlew.h"
+#include "ThermalHoldController.h"
 #include "../BoardConfig.h"
 #include "../ThrottleOutput/ThrottleOutputLogic.h"
 
@@ -89,16 +89,17 @@ private:
     SignalArmContract batteryContract_;
     TempProtectionMonitor motorTempProtection_;
     TempProtectionMonitor escTempProtection_;
-    ThermalCeilingSlew motorTempCeiling_;
-    ThermalCeilingSlew escTempCeiling_;
+    ThermalHoldController motorTempHold_;
+    ThermalHoldController escTempHold_;
+    // Last applied ceilings: each channel's reference level for the other.
+    unsigned int lastMotorTempCeiling_ = 100;
+    unsigned int lastEscTempCeiling_ = 100;
 
     bool isMotorTempProtecting() const;
     bool isEscTempProtecting() const;
 
     unsigned int calcPower();
     unsigned int calcBatteryLimit();
-    unsigned int calcMotorTempLimit();
-    unsigned int calcEscTempLimit();
 };
 
 #endif // POWER_H

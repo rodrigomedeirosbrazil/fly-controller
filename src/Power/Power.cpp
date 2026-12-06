@@ -17,6 +17,10 @@ Power::Power() {
 
 void Power::onArmed() {
     batteryContract_.onArmed();
+    motorTempHold_.reset();
+    escTempHold_.reset();
+    lastMotorTempCeiling_ = 100;
+    lastEscTempCeiling_ = 100;
 }
 
 void Power::checkSignalLoss() {
@@ -101,14 +105,42 @@ unsigned int Power::calcPower() {
     // tick, and is not affected by this setting.
     if (!settings.getPowerControlEnabled()) {
         activeLimitCauses_ = POWER_LIMIT_NONE;
-        motorTempCeiling_.reset();
-        escTempCeiling_.reset();
+        motorTempHold_.reset();
+        escTempHold_.reset();
+        lastMotorTempCeiling_ = 100;
+        lastEscTempCeiling_ = 100;
         return 100;
     }
     const uint32_t nowMs = millis();
     unsigned int batteryLimit   = calcBatteryLimit();
-    unsigned int motorTempLimit = motorTempCeiling_.update(calcMotorTempLimit(), nowMs);
-    unsigned int escTempLimit   = escTempCeiling_.update(calcEscTempLimit(), nowMs);
+    unsigned int motorTempLimit = 100;
+    unsigned int escTempLimit   = 100;
+
+    // Disarmed: the controllers are frozen (reset on the next arm) and the
+    // thermal ceilings are 100.
+    if (throttle.isArmed()) {
+        const unsigned int demandPct = min((unsigned int)(throttle.getDemandPpm() / 10000u), 100u);
+        const unsigned int baseRef   = min(demandPct, batteryLimit);
+
+        ThermalHoldInput motorIn{};
+        motorIn.nowMs        = nowMs;
+        motorIn.tempMc       = telemetry.getMotorTempMilliCelsius();
+        motorIn.protecting   = isMotorTempProtecting();
+        motorIn.maxMc        = settings.getMotorMaxTemp();
+        motorIn.referencePct = (uint8_t)min(baseRef, lastEscTempCeiling_);
+
+        ThermalHoldInput escIn{};
+        escIn.nowMs        = nowMs;
+        escIn.tempMc       = telemetry.getEscTempMilliCelsius();
+        escIn.protecting   = isEscTempProtecting();
+        escIn.maxMc        = settings.getEscMaxTemp();
+        escIn.referencePct = (uint8_t)min(baseRef, lastMotorTempCeiling_);
+
+        motorTempLimit = motorTempHold_.update(motorIn);
+        escTempLimit   = escTempHold_.update(escIn);
+    }
+    lastMotorTempCeiling_ = motorTempLimit;
+    lastEscTempCeiling_   = escTempLimit;
 
     uint8_t causes = POWER_LIMIT_NONE;
     if (batteryLimit < 100)   causes |= POWER_LIMIT_BATTERY;
@@ -136,36 +168,6 @@ unsigned int Power::calcBatteryLimit() {
     }
     batteryPowerFloor -= STEP_DECREASE;
     return batteryPowerFloor;
-}
-
-unsigned int Power::calcMotorTempLimit() {
-    // The raw target is not debounced: it jumps to 100 on the very sample the
-    // configured source goes bad. The applied ceiling is slewed by
-    // motorTempCeiling_ (fast down, slow up), so it releases gradually. Only
-    // the alarm (TempProtectionMonitor) waits out the debounce window.
-    if (!isMotorTempProtecting()) return 100;
-
-    int32_t motorTempMilliCelsius = telemetry.getMotorTempMilliCelsius();
-    int32_t reductionStart = settings.getMotorTempReductionStart();
-    int32_t maxTemp        = settings.getMotorMaxTemp();
-
-    if (motorTempMilliCelsius < reductionStart) return 100;
-    if (reductionStart == maxTemp) return 0;
-
-    return constrain(map(motorTempMilliCelsius, reductionStart, maxTemp, 100, 0), 0, 100);
-}
-
-unsigned int Power::calcEscTempLimit() {
-    if (!isEscTempProtecting()) return 100;
-
-    int32_t escTempMilliCelsius = telemetry.getEscTempMilliCelsius();
-    int32_t reductionStart = settings.getEscTempReductionStart();
-    int32_t maxTemp        = settings.getEscMaxTemp();
-
-    if (escTempMilliCelsius < reductionStart) return 100;
-    if (reductionStart == maxTemp) return 0;
-
-    return constrain(map(escTempMilliCelsius, reductionStart, maxTemp, 100, 0), 0, 100);
 }
 
 void Power::resetBatteryPowerFloor() {
