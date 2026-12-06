@@ -209,6 +209,73 @@ void test_rearm_hot_starts_from_throttle() {
     cout << "PASS test_rearm_hot_starts_from_throttle" << endl;
 }
 
+// Activated just above the pilot (seed = reference + headroom, integrator =
+// seed), then the temperature sits under target: the release condition holds
+// at once. The ceiling must stay reported (below 100 %) for the 10 s release
+// hold, then go to 100 % and stay there.
+static uint32_t activateAt73(ThermalHoldController& c) {
+    // No history: rate 0, e = 106 - 108 < 0, ref 70 >= 20 -> seeds at 73.
+    assert(step(c, 0, 108, 70) == 73);
+    assert(c.isActive());
+    return 0;
+}
+
+void test_release_waits_hold_time() {
+    ThermalHoldController c;
+    uint32_t t = activateAt73(c) + 500;
+    const uint32_t start = 0;
+    uint32_t releasedAt = 0;
+    for (int i = 0; i < 80; i++, t += 500) {
+        uint8_t v = step(c, t, 104, 70);
+        if (v == 100) { releasedAt = t; break; }
+        assert(c.isActive());
+        assert(v >= 73 && v < 80);
+    }
+    assert(releasedAt != 0);
+    assert(releasedAt - start >= THERMAL_HOLD_RELEASE_HOLD_MS);
+    assert(releasedAt - start <= THERMAL_HOLD_RELEASE_HOLD_MS + 1000);
+    assert(!c.isActive());
+    for (int i = 0; i < 20; i++, t += 500) assert(step(c, t, 104, 70) == 100);
+    cout << "PASS test_release_waits_hold_time" << endl;
+}
+
+// The pilot pushing above the ceiling during the hold restarts it: release
+// needs a fresh 10 s of not restricting after the pilot backs off again.
+void test_restricting_restarts_release_hold() {
+    ThermalHoldController c;
+    uint32_t t = activateAt73(c) + 500;
+    for (int i = 0; i < 16; i++, t += 500) assert(step(c, t, 104, 70) < 100);  // 8 s held
+    assert(step(c, t, 104, 100) < 100);  // pilot pushes: restricted
+    t += 500;
+    const uint32_t backOff = t;
+    uint32_t releasedAt = 0;
+    for (int i = 0; i < 80; i++, t += 500) {
+        if (step(c, t, 104, 70) == 100) { releasedAt = t; break; }
+    }
+    assert(releasedAt != 0);
+    // The step at backOff is the first one counted (dt 500 ms).
+    assert(releasedAt - backOff >= THERMAL_HOLD_RELEASE_HOLD_MS - 500);
+    cout << "PASS test_restricting_restarts_release_hold" << endl;
+}
+
+// Flight 2026-12-06: with the pilot just under the ceiling and the
+// temperature wandering around the target, the ceiling flicked 100 <-> ~65
+// every few seconds (release, then re-activation 2-8 s later). Temperature
+// alternating 3 s under / 3 s over target must not toggle it.
+void test_no_flicker_around_target() {
+    ThermalHoldController c;
+    uint32_t t = activateAt73(c) + 500;
+    int toggles = 0, prev = 73;
+    for (int i = 0; i < 120; i++, t += 500) {
+        int tempC = (i / 6) % 2 == 0 ? 104 : 107;
+        int v = step(c, t, tempC, 70);
+        if ((v == 100) != (prev == 100)) toggles++;
+        prev = v;
+    }
+    assert(toggles == 0);
+    cout << "PASS test_no_flicker_around_target" << endl;
+}
+
 int main() {
     test_inactive_returns_100();
     test_backstop_activation_from_reference();
@@ -223,5 +290,8 @@ int main() {
     test_millis_rollover();
     test_reset_clears_state();
     test_rearm_hot_starts_from_throttle();
+    test_release_waits_hold_time();
+    test_restricting_restarts_release_hold();
+    test_no_flicker_around_target();
     return 0;
 }

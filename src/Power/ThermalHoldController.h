@@ -17,9 +17,10 @@
 // backstop at the maximum and slew limits: THERMAL_HOLD_DOWN_PCT_PER_S down,
 // THERMAL_HOLD_UP_PCT_PER_S up, scaled by real elapsed time). On activation
 // the ceiling is seeded just above the pilot's reference level so the first
-// step bites immediately. It releases to inactive once it no longer restricts
-// the pilot. A sensor that is not trusted never cuts: an active ceiling
-// climbs back at the up rate and the rate history is cleared.
+// step bites immediately. It releases to inactive once it has not restricted
+// the pilot for THERMAL_HOLD_RELEASE_HOLD_MS (10 s) in a row. A sensor that
+// is not trusted never cuts: an active ceiling climbs back at the up rate and
+// the rate history is cleared.
 //
 // Pure logic, no Arduino dependencies: host-tested in
 // test/ThermalHoldControllerTest.cpp. Design: see the "Thermal hold at max"
@@ -38,6 +39,11 @@ constexpr uint32_t THERMAL_HOLD_HEADROOM_PCT = 3;
 constexpr uint32_t THERMAL_HOLD_MIN_ACTIVATION_REF_PCT = 20;
 constexpr uint32_t THERMAL_HOLD_MAX_DT_MS = 1000;
 constexpr uint8_t THERMAL_HOLD_HISTORY_SIZE = 32;
+// How long the release condition must hold, continuously, before the ceiling
+// goes back to 100 %. Without it a pilot flying just under the ceiling saw the
+// reported ceiling flicker 100 <-> ~65 every few seconds (flight 2026-12-06):
+// harmless to the motor, but noisy in the log and the app.
+constexpr uint32_t THERMAL_HOLD_RELEASE_HOLD_MS = 10000;
 
 struct ThermalHoldInput {
     uint32_t nowMs;
@@ -88,6 +94,7 @@ public:
             const bool predictive = e < 0.0f && in.referencePct >= THERMAL_HOLD_MIN_ACTIVATION_REF_PCT;
             if (!atMax && !predictive) return 100;
             active_ = true;
+            releaseMs_ = 0;
             integrator_ = cap;
             applied_ = cap;
         }
@@ -105,15 +112,25 @@ public:
         if (u > applied_ + up) u = applied_ + up;
         applied_ = clampPct(u);
 
+        // Release once the ceiling no longer restricts the pilot and the loop
+        // no longer wants to cut, held for THERMAL_HOLD_RELEASE_HOLD_MS; while
+        // held it keeps running (and reporting) the PI. At 100 % there is
+        // nothing left to hold.
         if (e > 0.0f && applied_ >= cap && applied_ >= integrator_) {
-            active_ = false;
-            return 100;
+            releaseMs_ += dtMs;
+            if (applied_ >= 100.0f || releaseMs_ >= THERMAL_HOLD_RELEASE_HOLD_MS) {
+                active_ = false;
+                return 100;
+            }
+        } else {
+            releaseMs_ = 0;
         }
         return round(applied_);
     }
 
     void reset() {
         active_ = false;
+        releaseMs_ = 0;
         applied_ = 100.0f;
         integrator_ = 100.0f;
         count_ = 0;
@@ -173,6 +190,7 @@ private:
     bool active_ = false;
     float applied_ = 100.0f;
     float integrator_ = 100.0f;
+    uint32_t releaseMs_ = 0;  // time the release condition has held
     bool clockSeeded_ = false;
     uint32_t lastMs_ = 0;
     uint8_t count_ = 0;
