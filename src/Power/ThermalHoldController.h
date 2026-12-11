@@ -15,7 +15,10 @@
 //
 // States: inactive (ceiling 100 %, the normal state) and active (PI plus a
 // backstop at the maximum and slew limits: THERMAL_HOLD_DOWN_PCT_PER_S down,
-// THERMAL_HOLD_UP_PCT_PER_S up, scaled by real elapsed time). On activation
+// or THERMAL_HOLD_FAR_DOWN_PCT_PER_S while the reading is more than
+// THERMAL_HOLD_FAR_GAP_MC under the maximum, THERMAL_HOLD_UP_PCT_PER_S up,
+// scaled by real elapsed time). A predictive activation needs the prediction
+// THERMAL_HOLD_ACTIVATION_HYST_MC past the target. On activation
 // the ceiling is seeded just above the pilot's reference level so the first
 // step bites immediately. It releases to inactive once it has not restricted
 // the pilot for THERMAL_HOLD_RELEASE_HOLD_MS (10 s) in a row. A sensor that
@@ -27,13 +30,30 @@
 // notes in CLAUDE.md. Constants are the spec starting values, tuned in flight.
 
 constexpr uint32_t THERMAL_HOLD_HORIZON_MS = 30000;
-constexpr uint32_t THERMAL_HOLD_RATE_WINDOW_MS = 8000;
+// 12 s rather than 8 s: with integer readings an 8 s slope swung the
+// prediction +-6 C and re-activated the ceiling every few seconds (T-Motor
+// flight 2026-12-11).
+constexpr uint32_t THERMAL_HOLD_RATE_WINDOW_MS = 12000;
 // Minimum history span for a rate: the window minus one 500 ms update.
-constexpr uint32_t THERMAL_HOLD_RATE_MIN_SPAN_MS = 7500;
+constexpr uint32_t THERMAL_HOLD_RATE_MIN_SPAN_MS = THERMAL_HOLD_RATE_WINDOW_MS - 500;
 constexpr int32_t THERMAL_HOLD_MARGIN_MC = 4000;
 constexpr float THERMAL_HOLD_KP_PCT_PER_C = 0.5f;
 constexpr float THERMAL_HOLD_KI_PCT_PER_S_PER_C = 0.1f;
 constexpr uint32_t THERMAL_HOLD_DOWN_PCT_PER_S = 10;
+// Down rate while the reading is still far from the maximum, where the cut
+// comes from the prediction alone. T-Motor flight 2026-12-11: a 3 C/s takeoff
+// rise at 67 C predicted 157-174 C, the ceiling fell at 10 %/s to 32 % with
+// the pilot at 56 % (5.6 -> 1.5 kW), and the motor peaked at 131 C (max 140).
+// Within the gap, and at the maximum, the cut keeps 10 %/s. The gap is 40 C,
+// not 30: with the 12 s rate window, 30 let the synthetic T-Motor plant
+// (100 % from cold, 3 s current lag) peak 1 C over its maximum; 40 keeps the
+// old peaks and changes nothing in the 2026-12 flight replays.
+constexpr uint32_t THERMAL_HOLD_FAR_DOWN_PCT_PER_S = 3;
+constexpr int32_t THERMAL_HOLD_FAR_GAP_MC = 40000;
+// A predictive activation needs predicted > target + this, so prediction
+// noise around the target does not re-activate the ceiling right after a
+// release. The backstop at the maximum is unaffected.
+constexpr int32_t THERMAL_HOLD_ACTIVATION_HYST_MC = 3000;
 constexpr uint32_t THERMAL_HOLD_UP_PCT_PER_S = 2;
 constexpr uint32_t THERMAL_HOLD_HEADROOM_PCT = 3;
 constexpr uint32_t THERMAL_HOLD_MIN_ACTIVATION_REF_PCT = 20;
@@ -91,7 +111,8 @@ public:
         if (cap > 100.0f) cap = 100.0f;
 
         if (!active_) {
-            const bool predictive = e < 0.0f && in.referencePct >= THERMAL_HOLD_MIN_ACTIVATION_REF_PCT;
+            const bool predictive = e < -(THERMAL_HOLD_ACTIVATION_HYST_MC / 1000.0f)
+                && in.referencePct >= THERMAL_HOLD_MIN_ACTIVATION_REF_PCT;
             if (!atMax && !predictive) return 100;
             active_ = true;
             releaseMs_ = 0;
@@ -105,7 +126,8 @@ public:
         integrator_ = clampPct(integrator_);
         u = clampPct(integrator_ + THERMAL_HOLD_KP_PCT_PER_C * e);
 
-        const float down = THERMAL_HOLD_DOWN_PCT_PER_S * dt;
+        const bool far = in.tempMc < in.maxMc - THERMAL_HOLD_FAR_GAP_MC;
+        const float down = (far ? THERMAL_HOLD_FAR_DOWN_PCT_PER_S : THERMAL_HOLD_DOWN_PCT_PER_S) * dt;
         const float up = THERMAL_HOLD_UP_PCT_PER_S * dt;
         if (atMax && u > applied_ - down) u = applied_ - down;
         if (u < applied_ - down) u = applied_ - down;

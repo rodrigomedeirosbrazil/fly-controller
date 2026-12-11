@@ -37,7 +37,9 @@ void test_predictive_activation() {
         uint8_t v = step(c, t, temp, 80);
         if (v != 100) { firstCut = temp; firstVal = v; }
     }
-    assert(firstCut >= 46 && firstCut <= 52);
+    // 2 C/s: the rate needs 11.5 s of history (23 samples), reached at 53 C,
+    // where 53 + 30 * 2 = 113 C is past target + 3.
+    assert(firstCut >= 53 && firstCut <= 55);
     assert(firstVal <= 83);
     cout << "PASS test_predictive_activation" << endl;
 }
@@ -199,8 +201,9 @@ void test_rearm_hot_starts_from_throttle() {
     c.reset();
     assert(!c.isActive());
     t += 10000;
-    // No history: rate 0, e = 106 - 108 < 0, ref >= 20: activates from ref + headroom.
-    assert(step(c, t, 108, 70) == 73);
+    // Hot at the maximum on re-arm: the backstop activates from ref + headroom
+    // (108 would no longer do it: predictive activation needs target + 3).
+    assert(step(c, t, 110, 70) == 73);
     assert(c.isActive());
     t += 500;
     assert(step(c, t, 111, 70) == 68);
@@ -214,8 +217,8 @@ void test_rearm_hot_starts_from_throttle() {
 // at once. The ceiling must stay reported (below 100 %) for the 10 s release
 // hold, then go to 100 % and stay there.
 static uint32_t activateAt73(ThermalHoldController& c) {
-    // No history: rate 0, e = 106 - 108 < 0, ref 70 >= 20 -> seeds at 73.
-    assert(step(c, 0, 108, 70) == 73);
+    // At the maximum the backstop seeds at ref 70 + 3 (dt 0 on the first call).
+    assert(step(c, 0, 110, 70) == 73);
     assert(c.isActive());
     return 0;
 }
@@ -276,7 +279,95 @@ void test_no_flicker_around_target() {
     cout << "PASS test_no_flicker_around_target" << endl;
 }
 
+// Builds a rate history (`stepC` per 500 ms) below the activation reference,
+// so the controller stays inactive, up to `untilC`. Returns the next timestamp.
+static uint32_t rampInactive(ThermalHoldController& c, int fromC, int untilC, int maxC,
+                             int stepC = 1) {
+    uint32_t t = 0;
+    for (int temp = fromC; temp < untilC; temp += stepC, t += 500) {
+        assert(step(c, t, temp, 10, true, maxC) == 100);  // ref 10 < 20: no predictive cut
+    }
+    return t;
+}
+
+// Flight 2026-12-11 (T-Motor, max 140): a 3 C/s takeoff rise at 67 C
+// predicted 157-174 C and the ceiling fell at 10 %/s to 32 % with the pilot
+// at 56 %, while the motor peaked at 131 C. Far from the maximum the cut
+// falls at THERMAL_HOLD_FAR_DOWN_PCT_PER_S instead.
+void test_far_from_max_down_slew_3_pct_per_s() {
+    ThermalHoldController c;
+    uint32_t t = rampInactive(c, 20, 70, 140, 2);  // 4 C/s for 12.5 s: predicts 190 C
+    int temp = 70;
+    int prev = step(c, t, temp, 80, true, 140);
+    assert(c.isActive());
+    assert(prev <= 83);
+    for (int i = 0; i < 8; i++) {
+        t += 500;
+        temp++;  // still rising, 78 C at most: more than 40 C under 140
+        int v = step(c, t, temp, 80, true, 140);
+        assert(v <= prev);
+        assert(prev - v <= 2);  // 1.5 points per 500 ms, rounded
+        prev = v;
+    }
+    // Seed 83, then 9 steps of 1.5 points: 69.5, reported 70.
+    assert(prev >= 70 && prev <= 72);
+    cout << "PASS test_far_from_max_down_slew_3_pct_per_s" << endl;
+}
+
+// Within 40 C of the maximum the predictive cut keeps 10 %/s.
+void test_near_max_down_slew_10_pct_per_s() {
+    ThermalHoldController c;
+    uint32_t t = rampInactive(c, 60, 90, 110);  // 15 s of history
+    int temp = 90;
+    int prev = step(c, t, temp, 80, true, 110);
+    assert(c.isActive());
+    assert(prev == 78);  // seed 83, then one 500 ms step at 10 %/s
+    for (int i = 0; i < 6; i++) {
+        t += 500;
+        temp++;  // 96 C at most, under 110
+        int v = step(c, t, temp, 80, true, 110);
+        assert(v == prev - 5);
+        prev = v;
+    }
+    cout << "PASS test_near_max_down_slew_10_pct_per_s" << endl;
+}
+
+// Flight 2026-12-11: after each release the predicted temperature (+-6 C of
+// noise from integer readings) crossed the target again 2-3 s later and the
+// ceiling re-activated six times. Predictive activation needs the prediction
+// THERMAL_HOLD_ACTIVATION_HYST_MC above the target.
+void test_predictive_activation_needs_hysteresis() {
+    // Steady readings: rate 0, predicted = reading, target 106.
+    for (int tempC : {107, 108, 109}) {  // 109 is not past target + 3 either
+        ThermalHoldController c;
+        for (int i = 0; i < 40; i++) assert(step(c, i * 500, tempC, 70) == 100);
+        assert(!c.isActive());
+    }
+    ThermalHoldController c;  // the backstop at the maximum still fires
+    assert(step(c, 0, 110, 70) == 73);
+    assert(c.isActive());
+    cout << "PASS test_predictive_activation_needs_hysteresis" << endl;
+}
+
+// The rise rate needs THERMAL_HOLD_RATE_WINDOW_MS (12 s) of history: a ramp
+// that started 10 s ago has no rate yet and cannot cut predictively.
+void test_rate_needs_12_s_of_history() {
+    ThermalHoldController c;
+    uint32_t t = 0;
+    int temp = 40;
+    // 2 C/s predicts 60 C over the reading: past 106 + 3 from 50 C on.
+    for (; t <= 11000; t += 500, temp++) assert(step(c, t, temp, 80) == 100);
+    bool cut = false;
+    for (int i = 0; i < 4 && !cut; i++, t += 500, temp++) cut = step(c, t, temp, 80) < 100;
+    assert(cut);
+    cout << "PASS test_rate_needs_12_s_of_history" << endl;
+}
+
 int main() {
+    test_far_from_max_down_slew_3_pct_per_s();
+    test_near_max_down_slew_10_pct_per_s();
+    test_predictive_activation_needs_hysteresis();
+    test_rate_needs_12_s_of_history();
     test_inactive_returns_100();
     test_backstop_activation_from_reference();
     test_predictive_activation();
