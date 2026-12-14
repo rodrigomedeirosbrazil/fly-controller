@@ -4,11 +4,13 @@
 
 # Manual do FlyController
 
-**Conteúdo:** [Introdução](#introdução) · [Operação do controlador](#operação-do-controlador) · [O Fly App](#o-fly-app) · [Painel de voo](#painel-de-voo) · [Configurações](#configurações)
+**Conteúdo:** [Introdução](#introdução) · [Operação do controlador](#operação-do-controlador) · [O Aerovolt App](#o-aerovolt-app) · [Painel de voo](#painel-de-voo) · [Configurações](#configurações)
 
 ## Introdução
 
-O Fly Controller é um controlador eletrônico para paramotores elétricos, baseado no microcontrolador ESP32-C3. Ele lê o acelerador, comanda o ESC e aplica proteções automáticas. O acompanhamento do voo, a configuração, os registros de voo e a atualização de firmware são feitos pelo app **Fly App**, por Bluetooth.
+O Fly Controller é um controlador eletrônico para paramotores elétricos, baseado no microcontrolador ESP32-C3. Ele lê o acelerador, comanda o ESC e aplica proteções automáticas. O acompanhamento do voo, a configuração, os registros de voo e a atualização de firmware são feitos pelo **Aerovolt App**, por Bluetooth.
+
+**Aerovolt App:** [https://rodrigomedeirosbrazil.github.io/fly-app/](https://rodrigomedeirosbrazil.github.io/fly-app/) (no navegador; no Android também há o APK, veja [O Aerovolt App](#o-aerovolt-app)).
 
 Principais funções:
 
@@ -17,11 +19,11 @@ Principais funções:
 - Carga da bateria por contagem de corrente (coulomb counting) e, opcionalmente, integração com um BMS Bluetooth (JBD, Daly, JK ou ANT/JNFN).
 - Estimativa do tempo de motor restante.
 - Alertas sonoros no buzzer para calibração, armamento, falhas e redução de potência.
-- Painel de voo, configuração, registros e atualização de firmware pelo Fly App, via Bluetooth.
+- Painel de voo, configuração, registros e atualização de firmware pelo Aerovolt App, via Bluetooth.
 
-O controlador não tem mais rede Wi-Fi própria nem portal web. Tudo o que antes era feito pelo navegador em 192.168.4.1 agora é feito pelo Fly App.
+O controlador não tem mais rede Wi-Fi própria nem portal web. Tudo o que antes era feito pelo navegador em 192.168.4.1 agora é feito pelo Aerovolt App.
 
-Este manual foi elaborado com base no firmware 2026-10-12.1 e no Fly App 2026-10-12.1.
+Este manual foi elaborado com base no firmware 2026-10-12.1 e no Aerovolt App 2026-10-12.1.
 
 ## Operação do controlador
 
@@ -92,7 +94,7 @@ O sistema desarma sozinho quando a leitura do acelerador ou da tensão da bateri
 - **Acelerador com fio:** leitura fora da faixa calibrada (cabo do sensor Hall rompido ou solto) ou falha de comunicação com o ADS1115 desarma imediatamente.
 - **Tensão da bateria:** se o sensor estava válido ao armar e fica inválido por 2 segundos seguidos durante o voo, o sistema desarma. Falhas mais curtas são ignoradas.
 
-Nos dois casos o buzzer toca um alarme contínuo, mais rápido e agudo que o beep de desarme manual. Ele para quando você arma de novo, ou sozinho depois de 1 minuto. O Fly App mostra o código da falha em vermelho na barra de status até o próximo armamento (veja Painel de voo). Corrija a causa antes de armar de novo.
+Nos dois casos o buzzer toca um alarme contínuo, mais rápido e agudo que o beep de desarme manual. Ele para quando você arma de novo, ou sozinho depois de 1 minuto. O Aerovolt App mostra o código da falha em vermelho na barra de status até o próximo armamento (veja Painel de voo). Corrija a causa antes de armar de novo.
 
 Se o sensor de tensão já estiver inválido no momento de armar, o sistema arma, mas a proteção da bateria fica desligada durante todo o voo.
 
@@ -108,7 +110,7 @@ O teto de potência por temperatura desce no máximo 10 % por segundo e volta no
 
 O controlador só apita enquanto está de fato cortando o acelerador, ou seja, quando você pede mais potência do que o teto permite. Se o teto está ativo mas o acelerador está abaixo dele, o app mostra a limitação e não há som. Voando junto ao teto, o aviso se repete no máximo a cada 10 segundos.
 
-Os limites são configurados no Fly App (veja Configurações).
+Os limites são configurados no Aerovolt App (veja Configurações).
 
 **ESC T-Motor recém-instalado sem temperatura no app:** o controlador configura o ESC para reportar a temperatura pelo CAN poucos segundos depois de detectá-lo, mas a configuração só vale depois que o próprio ESC é desligado e religado. Reiniciar só o Fly Controller não basta.
 
@@ -125,7 +127,7 @@ O alarme só toca com o sistema armado. Em controladores T-Motor, só a fonte co
 
 ### Tempo de voo restante
 
-O controlador estima quantos minutos de motor ainda restam no ritmo atual e envia o número ao Fly App, ao XCTrack e ao registro de voo, a cada 10 segundos.
+O controlador estima quantos minutos de motor ainda restam no ritmo atual e envia o número ao Aerovolt App, ao XCTrack e ao registro de voo, a cada 10 segundos.
 
 - No chão, a estimativa usa o consumo de referência (de fábrica, 90 A no T-Motor, 90 A no Hobbywing e 75 A no XAG).
 - Em voo, usa o consumo médio, que sobe rápido (cerca de 2 minutos) e desce devagar (cerca de 10 minutos). Na decolagem o número cai; no cruzeiro, melhora aos poucos, para nunca ficar otimista depois de um trecho leve.
@@ -135,15 +137,15 @@ O controlador estima quantos minutos de motor ainda restam no ritmo atual e envi
 
 O número é tempo de motor ligado. Com planeios, o voo dura mais do que ele mostra.
 
-## O Fly App
+## O Aerovolt App
 
-O Fly App é a interface do Fly Controller. Ele mostra o painel de voo e é por ele que se configura o controlador, se baixam os registros e se atualiza o firmware. A conexão é por Bluetooth, direto com o controlador. Desconectar ou fechar o app não desliga o motor.
+O Aerovolt App é a interface do Fly Controller. Ele mostra o painel de voo e é por ele que se configura o controlador, se baixam os registros e se atualiza o firmware. A conexão é por Bluetooth, direto com o controlador. Desconectar ou fechar o app não desliga o motor.
 
 ### Onde usar
 
 | Aparelho | Como usar |
 |---|---|
-| **Android** | App instalado: baixe o arquivo APK na página de versões do Fly App e instale. Também funciona pelo navegador Chrome. |
+| **Android** | App instalado: baixe o arquivo APK na página de versões do Aerovolt App e instale. Também funciona pelo navegador Chrome. |
 | **iPhone e iPad** | Pelo navegador Bluefy, gratuito na App Store, no endereço do app web. O Safari não acessa Bluetooth e não há app instalável para iPhone. |
 | **Computador** | Chrome ou Edge, no endereço do app web. |
 
@@ -158,7 +160,7 @@ APK para Android: [https://github.com/rodrigomedeirosbrazil/fly-app/releases](ht
 ### Conectar ao controlador
 
 1. Ligue o controlador.
-2. Abra o Fly App e toque em **Conectar**.
+2. Abra o Aerovolt App e toque em **Conectar**.
 3. No navegador (Bluefy, Chrome ou Edge), escolha **FlyController** na lista que aparece.
 4. O app mostra o andamento: Procurando o controlador…, Conectando…, Aguardando telemetria…. Quando o primeiro dado chega, abre o painel de voo.
 
