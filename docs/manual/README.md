@@ -10,7 +10,9 @@
 
 O Fly Controller é um controlador eletrônico para paramotores elétricos, baseado no microcontrolador ESP32-C3. Ele lê o acelerador, comanda o ESC e aplica proteções automáticas. O acompanhamento do voo, a configuração, os registros de voo e a atualização de firmware são feitos pelo **Aerovolt App**, por Bluetooth.
 
-**Aerovolt App:** [https://rodrigomedeirosbrazil.github.io/fly-app/](https://rodrigomedeirosbrazil.github.io/fly-app/) (no navegador; no Android também há o APK, veja [O Aerovolt App](#o-aerovolt-app)).
+**Aerovolt App:** [https://rodrigomedeirosbrazil.github.io/fly-app/](https://rodrigomedeirosbrazil.github.io/fly-app/) (mantenha a barra no final).
+
+> **Atenção:** o app instalável (APK) existe só para **Android**: [baixe aqui](https://github.com/rodrigomedeirosbrazil/fly-app/releases). No **iPhone e iPad** não há app para instalar: use o endereço acima dentro do navegador [Bluefy](https://apps.apple.com/app/bluefy-web-ble-browser/id1492822055), gratuito na App Store. O Safari não acessa Bluetooth e não funciona. Detalhes em [O Aerovolt App](#o-aerovolt-app).
 
 Principais funções:
 
