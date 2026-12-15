@@ -1,5 +1,8 @@
 # Fly Controller v5 SMD board (generated draft, 2026-12-02)
 
+> **Superseded by [`../v5-box`](../v5-box/README.md)** (2026-12-15): same netlist and SMD parts, laid out
+> again for the Patola PB-108 box and the 120 V step-down module, with pin names on the board.
+
 The v4 board with every small part in SMD so JLCPCB can assemble it (Economic PCBA, top side
 only), plus the input/filter parts listed below. Hand-soldered: ESP32-C3 Super Mini,
 connectors, buzzer, both step-down modules and the input electrolytic C5. Opened in EasyEDA
