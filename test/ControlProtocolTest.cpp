@@ -11,7 +11,7 @@ using namespace std;
 void test_protocol_version_is_declared() {
     // Duplicated byte-for-byte in fly-app. Bump both together, or the app
     // decodes a struct it does not have.
-    assert(CONTROL_PROTOCOL_VERSION >= 1);
+    assert(CONTROL_PROTOCOL_VERSION == 2);
 }
 
 void test_decode_request_reads_header_and_payload() {
@@ -165,7 +165,7 @@ void test_telemetry_layout_is_pinned() {
     assert(offsetof(ControlTelemetry, powerScale)     == 11);
     assert(offsetof(ControlTelemetry, armCharge)      == 12);
     assert(offsetof(ControlTelemetry, limitCauses)    == 13);
-    assert(offsetof(ControlTelemetry, batteryMv)      == 14);
+    assert(offsetof(ControlTelemetry, batteryCv)      == 14);
     assert(offsetof(ControlTelemetry, throttleRaw)    == 16);
     assert(offsetof(ControlTelemetry, powerKwX10)     == 18);
     assert(offsetof(ControlTelemetry, escCurrentMa)   == 20);
@@ -240,7 +240,7 @@ void test_telemetry_serialises_little_endian_with_signed_fields() {
     // thing to pin here.
     ControlTelemetry t;
     memset(&t, 0, sizeof(t));
-    t.batteryMv    = 0x1234;
+    t.batteryCv    = 0x1234;
     t.escCurrentMa = -1000;      // regen: this field must stay signed
     t.rpm          = 0x89ABCDEF;
     t.bmsTempMaxC  = -5;
@@ -357,7 +357,11 @@ void test_gate_reports_armed_before_auth() {
 }
 
 void test_config_struct_sizes_are_pinned() {
-    assert(sizeof(ConfigPower)   == 11);
+    assert(sizeof(ConfigPower)   == 12);
+    assert(offsetof(ConfigPower, batteryMinVoltageCv) == 2);
+    assert(offsetof(ConfigPower, batteryMaxVoltageCv) == 4);
+    assert(offsetof(ConfigPower, referenceCurrentA)   == 9);
+    assert(offsetof(ConfigPower, seriesCells)         == 11);
     assert(sizeof(ConfigThermal) == 17);
     assert(sizeof(ConfigBms)     == 13);
     assert(offsetof(ConfigBms, lowCellDeltaGateMv) == 7);
@@ -367,27 +371,32 @@ void test_config_struct_sizes_are_pinned() {
 }
 
 void test_config_set_partial_prefix_keeps_unknown_tail() {
-    // An older app knows only the first three fields of ConfigPower. The
-    // fields it does not send must keep their current values, not be zeroed.
-    ConfigPower current = { 20000, 48000, 58800, 1, 1100 };
-    const uint8_t shortWrite[] = { 0x10, 0x27, 0xC0, 0xBB, 0x88, 0xD3 }; // 10000, 48064, 54200
+    // A shorter write overlays only what it carries; the rest keeps the
+    // current value. Power is exempt (see configPowerSetIsComplete).
+    ConfigThermal current = { 80000, 120000, 90000, 110000, 1 };
+    const uint8_t shortWrite[] = { 0x70, 0x11, 0x01, 0x00, 0xD0, 0xFB, 0x01, 0x00 }; // 70000, 130000
     copyKnownPrefix(&current, sizeof(current), shortWrite, sizeof(shortWrite));
 
-    assert(current.batteryCapacityMah == 10000);
-    assert(current.powerControlEnabled == 1);        // untouched
-    assert(current.voltageDividerRatioX100 == 1100); // untouched
+    assert(current.motorTempReductionStartMc == 70000);
+    assert(current.motorMaxTempMc == 130000);
+    assert(current.escTempReductionStartMc == 90000);  // untouched
+    assert(current.escMaxTempMc == 110000);            // untouched
+    assert(current.motorTempSource == 1);              // untouched
 }
 
-void test_config_power_short_write_keeps_reference_current() {
-    // An app that predates referenceCurrentA sends the 9-byte ConfigPower.
-    // The reference the pilot (or learning) set must survive it.
-    ConfigPower current = { 20000, 48000, 58800, 1, 1100, 90 };
-    const ConfigPower older = { 34000, 44100, 58500, 1, 2313, 0 };
-    copyKnownPrefix(&current, sizeof(current), &older, 9);
+void test_pack_voltage_wire_conversion() {
+    assert(milliVoltsToCv(100800) == 10080);
+    assert(milliVoltsToCv(50404) == 5040);
+    assert(milliVoltsToCv(50405) == 5041);
+    assert(milliVoltsToCv(700000) == 65535);
+    assert(cvToMilliVolts(10080) == 100800);
+}
 
-    assert(current.batteryCapacityMah == 34000);
-    assert(current.voltageDividerRatioX100 == 2313);
-    assert(current.referenceCurrentA == 90);         // untouched
+void test_config_power_set_needs_the_full_struct() {
+    assert(!configPowerSetIsComplete(9));    // a v1 app
+    assert(!configPowerSetIsComplete(11));
+    assert(configPowerSetIsComplete(12));
+    assert(configPowerSetIsComplete(13));    // later appended field
 }
 
 void test_remaining_quality_values_are_pinned() {
@@ -789,7 +798,8 @@ int main() {
     test_gate_reports_armed_before_auth();
     test_config_struct_sizes_are_pinned();
     test_config_set_partial_prefix_keeps_unknown_tail();
-    test_config_power_short_write_keeps_reference_current();
+    test_pack_voltage_wire_conversion();
+    test_config_power_set_needs_the_full_struct();
     test_remaining_quality_values_are_pinned();
     test_config_set_ignores_a_longer_struct_than_we_know();
     test_bms_alert_bits_are_pinned();

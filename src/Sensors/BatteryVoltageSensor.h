@@ -20,11 +20,12 @@ private:
 
     // Physically implausible battery-voltage bounds, in millivolts. A
     // disconnected divider reads near 0V (R2 pulls the tap to ground with no
-    // path from the battery once R1 opens); no real 14S LiPo pack reads
-    // above ~65.8V even during an abusive overcharge. The reading is 32-bit,
-    // so an over-range value cannot wrap back into this band; it fails the
-    // check. See docs/superpowers/specs/2026-08-01-signal-validity-design.md.
-    enum : int { VALID_MIN_MV = 5000, VALID_MAX_MV = 65000 };
+    // path from the battery once R1 opens). 115 V covers a fully charged 26S
+    // pack (109 V); the v5 divider (ratio 37, 3.3 V supply) tops out near
+    // 122 V, so a railed input still fails the check. The reading is 32-bit,
+    // so an over-range value cannot wrap back into this band.
+    // See docs/superpowers/specs/2026-08-01-signal-validity-design.md.
+    enum : int { VALID_MIN_MV = 5000, VALID_MAX_MV = 115000 };
 
     ReadFn readFn;
     ReadOkFn readOkFn;
