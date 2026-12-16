@@ -22,7 +22,7 @@ private:
     // disconnected divider reads near 0V (R2 pulls the tap to ground with no
     // path from the battery once R1 opens). 115 V covers a fully charged 26S
     // pack (109 V). The band alone no longer rejects a railed input (the 14S
-    // divider rails at 94.7 V), so a raw count at full scale is rejected
+    // divider rails near 76 V), so a pin at the ADC supply is rejected
     // separately (AdcRail.h). The reading is 32-bit, so an over-range value
     // cannot wrap back into this band.
     // See docs/superpowers/specs/2026-08-01-signal-validity-design.md.

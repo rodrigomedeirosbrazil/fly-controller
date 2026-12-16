@@ -53,5 +53,5 @@ void BatteryVoltageSensor::readVoltage() {
     float clampedMv = emaVoltageMilliVolts;
     if (clampedMv < 0.0f) clampedMv = 0.0f;
     voltageMilliVolts = (uint32_t)(clampedMv + 0.5f);
-    valid = !isAdcRailed(adcValue) && validity.isValid((int)voltageMilliVolts, VALID_MIN_MV, VALID_MAX_MV);
+    valid = !isAdcRailed(voltageAtPin) && validity.isValid((int)voltageMilliVolts, VALID_MIN_MV, VALID_MAX_MV);
 }

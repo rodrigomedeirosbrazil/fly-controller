@@ -232,7 +232,7 @@ Hobbywing DroneCAN ESC at 500 kbps. The throttle reaches the ESC **only by PWM**
 XAG-specific PWM-only build. No CAN bus. `XagTelemetry` reads from ADC sensors only.
 
 ### Sensors — `Sensors/`
-`BatteryVoltageSensor`: voltage divider via `ReadFn` + `ReadOkFn` + divider ratio + ADS1115 VREF. Used in XAG, Tmotor and Hobbywing builds. `isValid()` checks the EMA-smoothed millivolt reading against a fixed plausible range (5000-115000 mV) plus I2C read health, via `SensorReadingValidity`.
+`BatteryVoltageSensor`: voltage divider via `ReadFn` + `ReadOkFn` + divider ratio + ADS1115 VREF. Used in XAG, Tmotor and Hobbywing builds. `isValid()` checks the EMA-smoothed millivolt reading against a fixed plausible range (5000-115000 mV) plus I2C read health, via `SensorReadingValidity`. A sample with the pin at 3.2 V or more is invalid too (`AdcRail.h`): the ADS1115 runs from 3.3 V, so a railed input would otherwise read ~76 V on the 14S divider and pass the range.
 
 ### BluetoothBms — `BluetoothBms/`
 Facade over the JBD, Daly, JK and ANT BLE BMS backends. Provides pack voltage, current, SoC, cell voltages. Acts as a fallback voltage/current source in `Telemetry`. Also supports BLE scanning for BMS device discovery, triggered from fly-app (`BMS_SCAN_START` / `BMS_SCAN_STATUS` / `BMS_SCAN_RESULT`). The scan-result accessors keep their `getWebScanResult*` names. `getDesignCapacityMah()` returns the pack's nominal capacity (JBD, JK, ANT) and 0 when not connected or unknown, feeding `BmsCapacitySync`. All four drivers clear their decoded readings and `hasData()`/`hasCellData()` in `applyResetConnectionLocked()`, so a dropped link reads as "no BMS data" rather than as frozen live values — which matters in flight, since a BMS never reconnects while armed.
