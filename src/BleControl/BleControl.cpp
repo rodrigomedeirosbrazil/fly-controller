@@ -507,7 +507,8 @@ ControlStatus BleControl::handleCfgSet(const QueuedRequest& req) {
 
             const SettingsError err = validatePower(cfg.batteryCapacityMah,
                                                     cfg.batteryMinVoltageMv,
-                                                    cfg.batteryMaxVoltageMv);
+                                                    cfg.batteryMaxVoltageMv,
+                                                    settings.getSeriesCells());
             if (err != SettingsError::None) {
                 return ControlStatus::ErrBadArg;
             }

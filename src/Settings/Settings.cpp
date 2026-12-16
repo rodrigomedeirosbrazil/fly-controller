@@ -51,6 +51,7 @@ Settings::Settings() {
     batteryCapacityMah = 0;
     batteryMinVoltage = 0;
     batteryMaxVoltage = 0;
+    seriesCells = SERIES_CELLS_DEFAULT;
     motorMaxTemp = 0;
     motorTempReductionStart = 0;
     escMaxTemp = 0;
@@ -82,6 +83,7 @@ void Settings::load() {
     // Load battery voltages (defaults from original config.h)
     batteryMinVoltage = preferences.getUInt("batMinV", getDefaultBatteryMinVoltage());
     batteryMaxVoltage = preferences.getUInt("batMaxV", getDefaultBatteryMaxVoltage());
+    seriesCells = seriesCellsOrDefault(preferences.getUInt("batCells", SERIES_CELLS_DEFAULT));
 
     // Load motor temperatures (defaults from original config.h)
     motorMaxTemp = preferences.getInt("motMaxT", getDefaultMotorMaxTemp());
@@ -202,6 +204,7 @@ void Settings::save() {
     preferences.putUInt("batCap", batteryCapacityMah);
     preferences.putUInt("batMinV", batteryMinVoltage);
     preferences.putUInt("batMaxV", batteryMaxVoltage);
+    preferences.putUInt("batCells", seriesCells);
     preferences.putInt("motMaxT", motorMaxTemp);
     preferences.putInt("motRedT", motorTempReductionStart);
     preferences.putInt("escMaxT", escMaxTemp);
@@ -243,6 +246,14 @@ uint16_t Settings::getBatteryMaxVoltage() const {
 
 void Settings::setBatteryMaxVoltage(uint16_t mv) {
     batteryMaxVoltage = mv;
+}
+
+uint8_t Settings::getSeriesCells() const {
+    return seriesCells;
+}
+
+void Settings::setSeriesCells(uint8_t cells) {
+    seriesCells = cells;
 }
 
 int32_t Settings::getMotorMaxTemp() const {

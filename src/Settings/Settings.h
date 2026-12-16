@@ -6,6 +6,7 @@
 #include <freertos/FreeRTOS.h>
 #include <freertos/semphr.h>
 #include "../config_controller.h"
+#include "SettingsValidation.h"
 
 // When adding a BMS type, bump the upper-bound checks that reject "invalid"
 // values, or the new type is silently coerced to BmsTypeNone:
@@ -43,6 +44,8 @@ public:
     void setBatteryMinVoltage(uint16_t mv);
     uint16_t getBatteryMaxVoltage() const;
     void setBatteryMaxVoltage(uint16_t mv);
+    uint8_t getSeriesCells() const;
+    void setSeriesCells(uint8_t cells);
 
     // Motor temperature
     int32_t getMotorMaxTemp() const;
@@ -124,6 +127,7 @@ private:
 #endif
     uint16_t batteryMinVoltage;
     uint16_t batteryMaxVoltage;
+    uint8_t seriesCells;
     int32_t motorMaxTemp;
     int32_t motorTempReductionStart;
     int32_t escMaxTemp;

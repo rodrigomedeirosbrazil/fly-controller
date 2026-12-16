@@ -5,24 +5,37 @@
 using namespace std;
 
 void test_power_capacity_range() {
-    assert(validatePower(1000,  48000, 58800) == SettingsError::None);
-    assert(validatePower(65000, 48000, 58800) == SettingsError::None);
-    assert(validatePower(999,   48000, 58800) == SettingsError::CapacityRange);
-    assert(validatePower(65001, 48000, 58800) == SettingsError::CapacityRange);
+    assert(validatePower(1000,  48000, 58800, 14) == SettingsError::None);
+    assert(validatePower(65000, 48000, 58800, 14) == SettingsError::None);
+    assert(validatePower(999,   48000, 58800, 14) == SettingsError::CapacityRange);
+    assert(validatePower(65001, 48000, 58800, 14) == SettingsError::CapacityRange);
 }
 
-void test_power_voltage_ranges() {
-    assert(validatePower(20000, 2500,  63000) == SettingsError::None);
-    assert(validatePower(20000, 2499,  58800) == SettingsError::MinVoltageRange);
-    assert(validatePower(20000, 63001, 58800) == SettingsError::MinVoltageRange);
-    assert(validatePower(20000, 48000, 2499)  == SettingsError::MaxVoltageRange);
-    assert(validatePower(20000, 48000, 63001) == SettingsError::MaxVoltageRange);
+void test_power_voltage_range_follows_cell_count() {
+    assert(validatePower(20000, 35000, 63000, 14) == SettingsError::None);
+    assert(validatePower(20000, 34999, 58800, 14) == SettingsError::MinVoltageRange);
+    assert(validatePower(20000, 44100, 63001, 14) == SettingsError::MaxVoltageRange);
+    assert(validatePower(20000, 40950, 53950, 13) == SettingsError::None);
+    assert(validatePower(20000, 75600, 99600, 24) == SettingsError::None);
+    assert(validatePower(20000, 44100, 99600, 24) == SettingsError::MinVoltageRange); // 14S minimum on 24S
+}
+
+void test_series_cells_range() {
+    assert(validatePower(20000, 44100, 58500, 9)  == SettingsError::SeriesCellsRange);
+    assert(validatePower(20000, 44100, 58500, 27) == SettingsError::SeriesCellsRange);
+    assert(validateSeriesCells(10) == SettingsError::None);
+    assert(validateSeriesCells(26) == SettingsError::None);
+    assert(validateSeriesCells(9)  == SettingsError::SeriesCellsRange);
+    assert(seriesCellsOrDefault(24)  == 24);
+    assert(seriesCellsOrDefault(0)   == 14);
+    assert(seriesCellsOrDefault(270) == 14);   // out of range
+    assert(seriesCellsOrDefault(280) == 14);   // truncates to 24: must not be accepted
 }
 
 void test_power_does_not_check_voltage_ordering() {
     // min < max has never been enforced. Adding the rule is a separate
     // decision about existing behaviour.
-    assert(validatePower(20000, 58800, 48000) == SettingsError::None);
+    assert(validatePower(20000, 58800, 48000, 14) == SettingsError::None);
 }
 
 void test_voltage_divider_ratio_range() {
@@ -120,7 +133,8 @@ void test_bms_alerts_no_ordering_check() {
 int main() {
     test_power_capacity_range();
     test_capacity_range_alone();
-    test_power_voltage_ranges();
+    test_power_voltage_range_follows_cell_count();
+    test_series_cells_range();
     test_power_does_not_check_voltage_ordering();
     test_voltage_divider_ratio_range();
     test_thermal_ranges();
