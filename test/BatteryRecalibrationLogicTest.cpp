@@ -261,6 +261,32 @@ void test_long_rest_rollover() {
     cout << "PASS: long rest millis() rollover\n";
 }
 
+void test_boot_above_16_bits() {
+    Sim s;
+    s.in.voltageMv = 100800;
+    assert(s.run(5000) == BatteryRecalibration::Boot);
+    assert(s.lastAtMs >= BATTERY_BOOT_SETTLE_MS && s.lastAtMs < BATTERY_BOOT_SETTLE_MS + 100);
+    cout << "PASS: boot at a voltage above 16 bits\n";
+}
+
+void test_boot_spread_of_65536_is_not_zero() {
+    Sim s;
+    s.in.voltageMv = 30000;
+    assert(s.run(100) == BatteryRecalibration::None);
+    s.in.voltageMv = 95536;   // spread 65536, which is 0 in 16 bits
+    assert(s.run(2000) == BatteryRecalibration::None);
+    cout << "PASS: boot spread of 65536 mV breaks stability\n";
+}
+
+void test_reset_rearms_boot() {
+    Sim s = bootedSim();
+    s.l.reset();
+    assert(s.l.bootPending());
+    assert(s.run(5000) == BatteryRecalibration::Boot);
+    assert(s.lastAtMs >= BATTERY_BOOT_SETTLE_MS && s.lastAtMs < BATTERY_BOOT_SETTLE_MS + 100);
+    cout << "PASS: reset re-arms the boot calibration\n";
+}
+
 int main() {
     test_boot_fires_after_two_seconds_quiet();
     test_boot_fires_only_once();
@@ -280,6 +306,9 @@ int main() {
     test_long_rest_after_flight();
     test_long_rest_restarts_on_invalid_voltage();
     test_long_rest_rollover();
+    test_boot_above_16_bits();
+    test_boot_spread_of_65536_is_not_zero();
+    test_reset_rearms_boot();
     cout << "All BatteryRecalibrationLogic tests passed\n";
     return 0;
 }

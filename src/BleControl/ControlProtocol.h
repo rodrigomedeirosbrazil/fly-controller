@@ -11,7 +11,7 @@
 // package and no runtime negotiation -- bump CONTROL_PROTOCOL_VERSION in both
 // repos whenever an existing field changes position or meaning, and update
 // both tests. See docs in CLAUDE.md ("BLE Control Service").
-#define CONTROL_PROTOCOL_VERSION 1
+#define CONTROL_PROTOCOL_VERSION 2
 
 #define BLE_CONTROL_SERVICE_UUID   "D4CF0001-9B9D-4BFD-8F7F-40C6989D3EA9"
 #define BLE_CONTROL_INFO_UUID      "D4CF0002-9B9D-4BFD-8F7F-40C6989D3EA9"
@@ -272,7 +272,7 @@ struct ControlTelemetry {
     uint8_t  powerScale;     // disarm ramp scale
     uint8_t  armCharge;
     uint8_t  limitCauses;    // POWER_LIMIT_* bitmask (src/Power/Power.h)
-    uint16_t batteryMv;
+    uint16_t batteryCv;      // pack voltage, 10 mV (milliVoltsToCv)
     uint16_t throttleRaw;
     uint16_t powerKwX10;
     int32_t  escCurrentMa;   // signed: regen is a legitimate reading
@@ -343,6 +343,19 @@ inline size_t copyKnownPrefix(void* dst, size_t dstSize, const void* src, size_t
     const size_t n = dstSize < srcSize ? dstSize : srcSize;
     memcpy(dst, src, n);
     return n;
+}
+
+// Pack voltage on the wire is 10 mV (a 16-bit field reaches 655 V), the
+// firmware keeps 32-bit mV.
+inline uint16_t milliVoltsToCv(uint32_t mv) {
+    const uint32_t cv = (mv + 5) / 10;
+    return cv > 65535 ? 65535 : (uint16_t) cv;
+}
+inline uint32_t cvToMilliVolts(uint16_t cv) { return (uint32_t) cv * 10; }
+
+// CFG_SET POWER body (group byte excluded) must carry the whole v2 struct.
+inline bool configPowerSetIsComplete(size_t bodyLen) {
+    return bodyLen >= 12;
 }
 
 // ---------------------------------------------------------------------------
@@ -472,7 +485,9 @@ inline bool opRefusedDuringDfu(uint8_t op) {
 //
 // Same append rule as telemetry: CFG_SET applies only the prefix it received,
 // overlaid on the current values, so an older app never zeroes a field it
-// does not know about.
+// does not know about. Power is the exception: its voltages changed unit in
+// v2, so a v1 app's 9-byte write in mV must be refused, not overlaid
+// (configPowerSetIsComplete). Fields appended after v2 are optional again.
 //
 // Two encodings differ from the Settings accessors, which return types that
 // cannot be memcpy'd:
@@ -484,13 +499,15 @@ inline bool opRefusedDuringDfu(uint8_t op) {
 #pragma pack(push, 1)
 struct ConfigPower {
     uint16_t batteryCapacityMah;
-    uint16_t batteryMinVoltageMv;
-    uint16_t batteryMaxVoltageMv;
+    uint16_t batteryMinVoltageCv;   // pack, 10 mV
+    uint16_t batteryMaxVoltageCv;   // pack, 10 mV
     uint8_t  powerControlEnabled;
     uint16_t voltageDividerRatioX100;
     // Appended: seed of the remaining-flight-time average, whole amps
     // (validateReferenceCurrent). Learning also writes it after each flight.
     uint16_t referenceCurrentA;
+    // Series cell count (validateSeriesCells), added with protocol v2.
+    uint8_t  seriesCells;
 };
 
 struct ConfigThermal {

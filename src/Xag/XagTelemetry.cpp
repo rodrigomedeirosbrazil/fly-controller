@@ -23,7 +23,7 @@ void XagTelemetry::update() {
 }
 
 bool XagTelemetry::hasData() const { return cachedHasData; }
-uint16_t XagTelemetry::getBatteryVoltageMilliVolts() const { return cachedBatteryVoltageMilliVolts; }
+uint32_t XagTelemetry::getBatteryVoltageMilliVolts() const { return cachedBatteryVoltageMilliVolts; }
 int32_t XagTelemetry::getMotorTempMilliCelsius() const { return cachedMotorTempMilliCelsius; }
 int32_t XagTelemetry::getEscTempMilliCelsius() const { return cachedEscTempMilliCelsius; }
 unsigned long XagTelemetry::getLastUpdate() const { return cachedLastUpdate; }

@@ -1,6 +1,7 @@
 #include "BatteryMonitor.h"
 #include "BatteryRecalibrationLogic.h"
 #include "CapacityRescale.h"
+#include "CellSoc.h"
 #include "../config.h"
 #include "../Telemetry/TelemetryAvailability.h"
 
@@ -102,57 +103,15 @@ void BatteryMonitor::updateCoulombCount() {
     lastCoulombTs = currentTs;
 }
 
-uint8_t BatteryMonitor::estimateSoCFromVoltageLiPo(uint16_t batteryMilliVolts) const {
-    // Calculate voltage per cell
-    uint16_t cellMilliVolts = batteryMilliVolts / BATTERY_CELL_COUNT;
-
-    // NMC (LiNiMnCoO₂) OCV-vs-SoC discharge curve — calibrated for LG P34B cell.
-    // Percentages represent fraction of rated capacity (4.20V → 2.50V at 1C) remaining.
-    // Key differences from LiPo/LCO: rated cutoff is 2.50V (not ~3.0V), and there is
-    // meaningful capacity in the 3.0–3.2V tail that LCO does not have.
-    struct VoltToSoC {
-        uint16_t mv;
-        uint8_t soc;
-    };
-
-    const VoltToSoC curve[] = {
-        {4200, 100}, {4175, 99}, {4150, 97}, {4125, 94},
-        {4100, 91},  {4075, 88}, {4050, 87},
-        {4000, 85},
-        {3950, 79},  {3900, 72}, {3850, 64},
-        {3800, 56},  {3750, 48}, {3700, 40},
-        {3650, 32},  {3600, 24}, {3550, 17},
-        {3500, 11},  {3450, 7},  {3400, 5},
-        {3300, 3},   {3200, 2},  {3150, 1},
-        {3000, 0},   {2500, 0}   // 2500 mV = rated cutoff voltage
-    };
-
-    const int curveSize = sizeof(curve) / sizeof(VoltToSoC);
-
-    // Linear interpolation between curve points
-    for (int i = 0; i < curveSize - 1; i++) {
-        uint16_t v1 = curve[i].mv;
-        uint16_t v2 = curve[i + 1].mv;
-
-        if (cellMilliVolts >= v2 && cellMilliVolts <= v1) {
-            uint8_t soc1 = curve[i].soc;
-            uint8_t soc2 = curve[i + 1].soc;
-
-            // Linear interpolation
-            int32_t soc = soc1 - ((int32_t)(v1 - cellMilliVolts) * (soc1 - soc2)) / (v1 - v2);
-            return constrain(soc, 0, 100);
-        }
-    }
-
-    // Out of range
-    return (cellMilliVolts > 4200) ? 100 : 0;
+uint8_t BatteryMonitor::estimateSoCFromVoltageLiPo(uint32_t batteryMilliVolts) const {
+    return socFromPackMilliVolts(batteryMilliVolts, settings.getSeriesCells());
 }
 
 void BatteryMonitor::getConfiguredSocWindow(uint8_t& socMin, uint8_t& socMax) const {
-    uint16_t minMv = settings.getBatteryMinVoltage();
-    uint16_t maxMv = settings.getBatteryMaxVoltage();
+    uint32_t minMv = settings.getBatteryMinVoltage();
+    uint32_t maxMv = settings.getBatteryMaxVoltage();
     if (maxMv < minMv) {
-        uint16_t tmp = maxMv;
+        uint32_t tmp = maxMv;
         maxMv = minMv;
         minMv = tmp;
     }
@@ -164,7 +123,7 @@ void BatteryMonitor::getConfiguredSocWindow(uint8_t& socMin, uint8_t& socMax) co
     }
 }
 
-uint8_t BatteryMonitor::estimateSoCFromConfiguredVoltageRange(uint16_t batteryMilliVolts) const {
+uint8_t BatteryMonitor::estimateSoCFromConfiguredVoltageRange(uint32_t batteryMilliVolts) const {
     uint8_t socMin = 0;
     uint8_t socMax = 100;
     getConfiguredSocWindow(socMin, socMax);
@@ -198,7 +157,7 @@ uint32_t BatteryMonitor::remainingMahFromScaledSoc(uint8_t scaledSoc) const {
     return remaining;
 }
 
-uint8_t BatteryMonitor::scaledSocFromVoltage(uint16_t batteryMilliVolts) const {
+uint8_t BatteryMonitor::scaledSocFromVoltage(uint32_t batteryMilliVolts) const {
     // Scale absolute OCV-based SOC into the CC window [socMin, 100].
     // Configured max voltage is display-only; the CC always references the native cell range.
     uint8_t absoluteSoc = estimateSoCFromVoltageLiPo(batteryMilliVolts);
@@ -210,7 +169,7 @@ uint8_t BatteryMonitor::scaledSocFromVoltage(uint16_t batteryMilliVolts) const {
     return (uint8_t)(((uint32_t)(absoluteSoc - socMin) * 100) / (100 - socMin));
 }
 
-uint32_t BatteryMonitor::usableMahFromVoltage(uint16_t batteryMilliVolts) const {
+uint32_t BatteryMonitor::usableMahFromVoltage(uint32_t batteryMilliVolts) const {
     return ((uint32_t)scaledSocFromVoltage(batteryMilliVolts) * usableCapacityMilliAh) / 100U;
 }
 
@@ -219,7 +178,7 @@ void BatteryMonitor::recalibrateFromVoltage(bool trustVoltageFully) {
         return;
     }
 
-    uint16_t batteryMilliVolts = telemetry.getBatteryVoltageMilliVolts();
+    uint32_t batteryMilliVolts = telemetry.getBatteryVoltageMilliVolts();
     uint32_t voltageBasedRemaining = remainingMahFromScaledSoc(scaledSocFromVoltage(batteryMilliVolts));
 
     if (trustVoltageFully) {
@@ -298,6 +257,10 @@ void BatteryMonitor::setCapacity(uint16_t mAh) {
     updateUsableCapacity();
     remainingMilliAh = mAh;  // Reset to full charge
     coulombRemainderMaMs = 0;
+}
+
+void BatteryMonitor::onSeriesCellsChanged() {
+    recalibration.reset();
 }
 
 void BatteryMonitor::setBmsCapacity(uint16_t mAh) {

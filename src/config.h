@@ -130,7 +130,6 @@ extern BmsAlert bmsAlert;
 #endif
 
 // ========== BATTERY PARAMETERS ==========
-#define BATTERY_CELL_COUNT 14  // 14S LiPo battery pack (fixed, not configurable)
 // BATTERY_MIN_VOLTAGE and BATTERY_MAX_VOLTAGE are now managed by Settings class
 #if IS_XAG || IS_TMOTOR || IS_HOBBYWING
 // Battery voltage divider: R1 = 2.2 MΩ, R2 = 100 kΩ

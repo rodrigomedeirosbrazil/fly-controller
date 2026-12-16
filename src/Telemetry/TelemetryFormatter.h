@@ -7,9 +7,9 @@
  * Format voltage from millivolts to string (e.g., 44100 -> "44.100")
  * Uses integer arithmetic to avoid float conversion
  */
-inline String formatVoltage(uint16_t mV) {
-    uint16_t volts = mV / 1000;
-    uint16_t decimals = mV % 1000;
+inline String formatVoltage(uint32_t mV) {
+    uint32_t volts = mV / 1000;
+    uint32_t decimals = mV % 1000;
     String result = String(volts);
     result += ".";
     if (decimals < 10) {

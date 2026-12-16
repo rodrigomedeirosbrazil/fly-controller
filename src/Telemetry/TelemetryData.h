@@ -13,7 +13,7 @@ struct TelemetryData {
     bool hasTelemetry;
 
     // Battery
-    uint16_t batteryVoltageMilliVolts;  // mV (ex: 44100 = 44.100V, max 60V = 60000 mV)
+    uint32_t batteryVoltageMilliVolts;  // mV (ex: 44100 = 44.100V, up to 115 V)
     uint32_t batteryCurrentMilliAmps;  // mA (ex: 50000 = 50.000A, max 500A = 500000 mA)
 
     // Motor

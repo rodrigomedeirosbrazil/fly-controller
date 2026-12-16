@@ -215,7 +215,7 @@ O painel é atualizado a cada segundo e mantém a tela acesa. Os cartões ficam 
 
 A linha inferior depende do controlador. No T-Motor e no Hobbywing tem três cartões (tensão, potência e RPM). No XAG com BMS, dois (tensão e potência). No XAG sem BMS, um cartão largo com a tensão do pack e a tensão por célula.
 
-A tensão por célula é a menor célula informada pelo BMS. Sem BMS, é a tensão do pack dividida por 14 e aparece com um til (~3,68), indicando que é cálculo e não medida.
+A tensão por célula é a menor célula informada pelo BMS. Sem BMS, é a tensão do pack dividida pelo número de células configurado (14 por padrão) e aparece com um til (~3,68), indicando que é cálculo e não medida.
 
 O painel também funciona na horizontal. A escolha entre vertical, horizontal e automático fica na gaveta.
 
@@ -371,11 +371,12 @@ O relógio do controlador é acertado pelo app automaticamente a cada conexão, 
 | Parâmetro | Descrição | Faixa |
 |---|---|---|
 | **Capacidade** | 18, 34 ou 65 Ah, ou um valor personalizado. Com um BMS JBD, JK ou ANT conectado, o controlador usa a capacidade informada pelo BMS no lugar desta. | 1 a 65 Ah |
-| **Tensão mínima** | Por célula. Abaixo dela, a potência é reduzida. O app mostra o total do pack (14 células). | 2,5 a 63,0 V no pack |
-| **Tensão máxima** | Por célula. Referência de bateria cheia. | 2,5 a 63,0 V no pack |
+| **Número de células** | Células em série do pack. Define a porcentagem de carga pela tensão e os limites de tensão. | 10 a 26 (padrão 14) |
+| **Tensão mínima** | Por célula. Abaixo dela, a potência é reduzida. O app mostra o total do pack (número de células configurado). | 2,5 a 4,5 V por célula |
+| **Tensão máxima** | Por célula. Referência de bateria cheia. | 2,5 a 4,5 V por célula |
 | **Ativar Controle de Energia** | Liga ou desliga a limitação de potência por tensão e temperaturas. Desligado, a potência total fica sempre disponível. | Ligado ou desligado |
 
-A tensão mínima precisa ser menor que a máxima. Os campos aceitam vírgula ou ponto como separador decimal.
+A tensão mínima precisa ser menor que a máxima. Ao mudar o número de células, confira as tensões mínima e máxima por célula e o carregador: um número errado deixa a porcentagem de carga falsa e a limitação por tensão sem efeito. Depois de salvar, o controlador recalcula a carga pela tensão do pack em alguns segundos, com o motor parado. Os campos aceitam vírgula ou ponto como separador decimal.
 
 Com um BMS JBD, JK ou ANT conectado, o controlador usa a capacidade que o BMS informa: alguns segundos depois da conexão, com o sistema desarmado, ela passa a valer para o cálculo da carga, mantendo a porcentagem atual. O valor configurado no app não é alterado e volta a valer quando não houver BMS informando a capacidade. Se o BMS informar mais de 65 Ah, vale o valor configurado. O BMS Daly não informa a capacidade, então ela continua manual.
 

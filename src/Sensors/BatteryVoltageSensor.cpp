@@ -1,4 +1,5 @@
 #include "BatteryVoltageSensor.h"
+#include "AdcRail.h"
 #include "../config.h"
 
 BatteryVoltageSensor::BatteryVoltageSensor(ReadFn readFn, ReadOkFn readOkFn, float dividerRatio, float adcVoltageRef)
@@ -40,7 +41,6 @@ void BatteryVoltageSensor::readVoltage() {
     double batteryVoltage = voltageAtPin * dividerRatio;
 
     // Convert to millivolts
-    // Maximum expected: 60.0V, so 60.0 * 1000 = 60000 mV < 65535 (uint16_t max)
     float rawMilliVolts = (float)(batteryVoltage * 1000.0);
 
     if (!emaInitialized) {
@@ -50,16 +50,8 @@ void BatteryVoltageSensor::readVoltage() {
         emaVoltageMilliVolts += EMA_ALPHA * (rawMilliVolts - emaVoltageMilliVolts);
     }
 
-    // Clamp before narrowing to uint16_t — this sensor's physical ceiling
-    // (dividerRatio * ADS1115 full scale) can exceed 65535mV at the default
-    // ratio (23.13 * 4.096V ≈ 94.7V), and narrowing first would let a
-    // railed/over-range reading wrap back into the valid band instead of
-    // correctly failing it. Clamping saturates at 65535, which is above
-    // VALID_MAX_MV, so an over-range reading still fails isValid() as it
-    // should.
     float clampedMv = emaVoltageMilliVolts;
     if (clampedMv < 0.0f) clampedMv = 0.0f;
-    if (clampedMv > 65535.0f) clampedMv = 65535.0f;
-    voltageMilliVolts = (uint16_t)(clampedMv + 0.5f);
-    valid = validity.isValid((int)voltageMilliVolts, VALID_MIN_MV, VALID_MAX_MV);
+    voltageMilliVolts = (uint32_t)(clampedMv + 0.5f);
+    valid = !isAdcRailed(voltageAtPin) && validity.isValid((int)voltageMilliVolts, VALID_MIN_MV, VALID_MAX_MV);
 }

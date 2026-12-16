@@ -33,12 +33,12 @@ struct BatteryRecalibrationInput {
     uint32_t nowMs;
     bool     motorRunning;   // isMotorRunning()
     bool     voltageValid;   // Telemetry::isBatteryVoltageValid()
-    uint16_t voltageMv;      // pack voltage, used by the Boot stability band
+    uint32_t voltageMv;      // pack voltage, used by the Boot stability band
 };
 
 static const uint32_t BATTERY_BOOT_SETTLE_MS = 2000;   // quiet time before the boot calibration
 static const uint32_t BATTERY_REST_SETTLE_MS = 30000;  // quiet time before a rest recalibration
-static const uint16_t BATTERY_BOOT_STABLE_BAND_MV = 300;     // max voltage spread counted as stable at boot
+static const uint32_t BATTERY_BOOT_STABLE_BAND_MV = 300;     // max voltage spread counted as stable at boot
 static const uint32_t BATTERY_BOOT_MAX_WAIT_MS = 10000;      // boot fires anyway after this much quiet
 static const uint32_t BATTERY_LONG_REST_SETTLE_MS = 300000;  // quiet period of the repeating long-rest event
 
@@ -72,7 +72,7 @@ public:
         if (bootPending_) {
             if (in.voltageMv < minMv_) minMv_ = in.voltageMv;
             if (in.voltageMv > maxMv_) maxMv_ = in.voltageMv;
-            if ((uint16_t)(maxMv_ - minMv_) > BATTERY_BOOT_STABLE_BAND_MV) {
+            if ((maxMv_ - minMv_) > BATTERY_BOOT_STABLE_BAND_MV) {
                 stableSinceMs_ = in.nowMs;
                 minMv_ = maxMv_ = in.voltageMv;
             }
@@ -93,13 +93,16 @@ public:
 
     bool bootPending() const { return bootPending_; }
 
+    // Back to the power-on state: the boot calibration is pending again.
+    void reset() { *this = BatteryRecalibrationLogic(); }
+
 private:
     bool     bootPending_ = true;
     bool     restDone_ = false;
     bool     quiet_ = false;
     uint32_t quietSinceMs_ = 0;
     uint32_t stableSinceMs_ = 0;
-    uint16_t minMv_ = 0;
-    uint16_t maxMv_ = 0;
+    uint32_t minMv_ = 0;
+    uint32_t maxMv_ = 0;
     uint32_t longRestCount_ = 0;
 };

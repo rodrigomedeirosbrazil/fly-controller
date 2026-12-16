@@ -29,7 +29,7 @@ void HobbywingTelemetry::update() {
 }
 
 bool HobbywingTelemetry::hasData() const { return cachedHasData; }
-uint16_t HobbywingTelemetry::getBatteryVoltageMilliVolts() const { return cachedBatteryVoltageMilliVolts; }
+uint32_t HobbywingTelemetry::getBatteryVoltageMilliVolts() const { return cachedBatteryVoltageMilliVolts; }
 uint32_t HobbywingTelemetry::getBatteryCurrentMilliAmps() const { return cachedBatteryCurrentMilliAmps; }
 uint16_t HobbywingTelemetry::getRpm() const { return cachedRpm; }
 bool HobbywingTelemetry::isRpmFresh() const { return cachedRpmFresh; }

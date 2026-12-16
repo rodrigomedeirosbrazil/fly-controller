@@ -58,7 +58,7 @@ public:
 
     // Getters for ESC data
     uint16_t getRpm() { return rpm; }
-    uint16_t getBatteryVoltageMilliVolts() { return batteryVoltageMilliVolts; }
+    uint32_t getBatteryVoltageMilliVolts() { return batteryVoltageMilliVolts; }
     uint32_t getBatteryCurrent() { return batteryCurrentMilliAmps; }
     uint8_t getEscTemperature() { return escTemperature; }  // ESC temperature in Celsius
     // Filtered (EMA) Status 5 motor temperature in millicelsius; see MotorTempFilter.h
@@ -80,7 +80,7 @@ private:
     uint8_t escTemperature;      // ESC temperature in Celsius
     MotorTempFilter motorTempFilter;  // Status 5 motor temperature: plausibility, freshness, EMA
     uint32_t batteryCurrentMilliAmps;  // Current in milliamperes (ex: 50000 = 50.000A, max 500A = 500000 mA)
-    uint16_t batteryVoltageMilliVolts; // Voltage in millivolts (3 decimal places, ex: 44100 = 44.100V, max 60V = 60000 mV)
+    uint32_t batteryVoltageMilliVolts; // Voltage in millivolts (3 decimal places, ex: 44100 = 44.100V, up to 115 V)
     uint16_t rpm;                // RPM
     unsigned long lastRpmAtMs;   // millis() of the last ESC_STATUS that carried RPM (0 = never)
     static const unsigned long RPM_FRESH_MS = 1000;

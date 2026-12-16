@@ -13,7 +13,7 @@
 struct TelemetryBackend {
     void (*update)(void);
     bool (*hasData)(void);
-    uint16_t (*getBatteryVoltageMilliVolts)(void);
+    uint32_t (*getBatteryVoltageMilliVolts)(void);
     uint32_t (*getBatteryCurrentMilliAmps)(void);
     uint16_t (*getRpm)(void);
     int32_t (*getMotorTempMilliCelsius)(void);

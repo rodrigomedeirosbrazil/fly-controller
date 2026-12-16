@@ -5,7 +5,7 @@
 #include "../src/Telemetry/VoltageFormat.h"
 using namespace std;
 
-static void expect(uint16_t millivolts, const char* want) {
+static void expect(uint32_t millivolts, const char* want) {
     char buf[16];
     formatMilliVolts(buf, sizeof(buf), millivolts);
     if (strcmp(buf, want) != 0) {
@@ -35,7 +35,10 @@ void test_boundaries() {
     expect(1,     "0.001");
     expect(999,   "0.999");
     expect(1000,  "1.000");
-    expect(65535, "65.535");   // uint16 max, the widest this field can be
+    expect(65535, "65.535");
+    expect(65536, "65.536");   // above 16 bits
+    expect(100800, "100.800"); // 24S full
+    expect(115000, "115.000");
 }
 
 void test_every_millivolt_round_trips_to_the_same_number() {
@@ -44,7 +47,7 @@ void test_every_millivolt_round_trips_to_the_same_number() {
     // broke, and it breaks silently -- the output is still a valid decimal.
     for (uint32_t mv = 0; mv <= 65535; mv++) {
         char buf[16];
-        formatMilliVolts(buf, sizeof(buf), (uint16_t) mv);
+        formatMilliVolts(buf, sizeof(buf), mv);
 
         char* end = nullptr;
         const double parsed = strtod(buf, &end);

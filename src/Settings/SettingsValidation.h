@@ -23,6 +23,7 @@ enum class SettingsError : uint8_t {
     ThrottleSourceInvalid,
     ReferenceCurrentRange,
     BmsAlertRange,
+    SeriesCellsRange,
 };
 
 // Split out so BmsCapacitySync applies exactly the range CFG_SET accepts.
@@ -31,10 +32,33 @@ inline SettingsError validateCapacity(uint32_t capacityMah) {
     return SettingsError::None;
 }
 
-inline SettingsError validatePower(uint32_t capacityMah, uint32_t minMv, uint32_t maxMv) {
+// Series cell count of the pack (10S-26S) and the per-cell range a pack
+// voltage setting must fall in.
+static const uint8_t  SERIES_CELLS_MIN     = 10;
+static const uint8_t  SERIES_CELLS_MAX     = 26;
+static const uint8_t  SERIES_CELLS_DEFAULT = 14;
+static const uint32_t CELL_SETTING_MIN_MV  = 2500;
+static const uint32_t CELL_SETTING_MAX_MV  = 4500;
+
+inline SettingsError validateSeriesCells(uint32_t cells) {
+    if (cells < SERIES_CELLS_MIN || cells > SERIES_CELLS_MAX) return SettingsError::SeriesCellsRange;
+    return SettingsError::None;
+}
+
+// A stored value that is missing or out of range reads as the default, never
+// as a truncated cell count.
+inline uint8_t seriesCellsOrDefault(uint32_t stored) {
+    if (validateSeriesCells(stored) != SettingsError::None) return SERIES_CELLS_DEFAULT;
+    return (uint8_t) stored;
+}
+
+inline SettingsError validatePower(uint32_t capacityMah, uint32_t minMv, uint32_t maxMv, uint8_t seriesCells) {
     if (validateCapacity(capacityMah) != SettingsError::None) return SettingsError::CapacityRange;
-    if (minMv < 2500 || minMv > 63000)             return SettingsError::MinVoltageRange;
-    if (maxMv < 2500 || maxMv > 63000)             return SettingsError::MaxVoltageRange;
+    if (validateSeriesCells(seriesCells) != SettingsError::None) return SettingsError::SeriesCellsRange;
+    const uint32_t lo = CELL_SETTING_MIN_MV * seriesCells;
+    const uint32_t hi = CELL_SETTING_MAX_MV * seriesCells;
+    if (minMv < lo || minMv > hi) return SettingsError::MinVoltageRange;
+    if (maxMv < lo || maxMv > hi) return SettingsError::MaxVoltageRange;
     return SettingsError::None;
 }
 

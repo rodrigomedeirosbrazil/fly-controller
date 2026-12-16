@@ -103,7 +103,7 @@ Not checked:
 - **120 V rating of the module**: 24S full is 100.8 V. Read the markings on its input capacitor
   and catch diode (the photo's diode looks like an SS5xx; a 100 V part would be over its rating at
   24S).
-- Firmware: battery voltage still capped at 65.5 V (uint16 mV); 24S needs a firmware change.
+- Firmware: 24S is supported (pack voltage read up to 115 V, cell count set in the app); calibrate the divider ratio to about 37 first.
 - Nothing is hardware-validated.
 
 ## Regenerating

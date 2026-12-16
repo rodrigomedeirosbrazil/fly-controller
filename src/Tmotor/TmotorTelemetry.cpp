@@ -58,7 +58,7 @@ void TmotorTelemetry::update() {
 }
 
 bool TmotorTelemetry::hasData() const { return cachedHasData; }
-uint16_t TmotorTelemetry::getBatteryVoltageMilliVolts() const { return cachedBatteryVoltageMilliVolts; }
+uint32_t TmotorTelemetry::getBatteryVoltageMilliVolts() const { return cachedBatteryVoltageMilliVolts; }
 uint32_t TmotorTelemetry::getBatteryCurrentMilliAmps() const { return cachedBatteryCurrentMilliAmps; }
 uint16_t TmotorTelemetry::getRpm() const { return cachedRpm; }
 bool TmotorTelemetry::isRpmFresh() const { return cachedRpmFresh; }

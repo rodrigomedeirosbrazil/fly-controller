@@ -14,7 +14,7 @@
 // is roughly a tenth of all readings, appearing and vanishing as the pack
 // drifts across each 100 mV boundary, on a number XCTrack shows the pilot in
 // flight. docs/XCTOD-PROTOCOL.md has always documented the field as V.mmm.
-inline void formatMilliVolts(char* out, size_t cap, uint16_t millivolts) {
+inline void formatMilliVolts(char* out, size_t cap, uint32_t millivolts) {
     if (out == nullptr || cap == 0) {
         return;
     }

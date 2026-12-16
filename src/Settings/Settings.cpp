@@ -51,6 +51,7 @@ Settings::Settings() {
     batteryCapacityMah = 0;
     batteryMinVoltage = 0;
     batteryMaxVoltage = 0;
+    seriesCells = SERIES_CELLS_DEFAULT;
     motorMaxTemp = 0;
     motorTempReductionStart = 0;
     escMaxTemp = 0;
@@ -82,6 +83,7 @@ void Settings::load() {
     // Load battery voltages (defaults from original config.h)
     batteryMinVoltage = preferences.getUInt("batMinV", getDefaultBatteryMinVoltage());
     batteryMaxVoltage = preferences.getUInt("batMaxV", getDefaultBatteryMaxVoltage());
+    seriesCells = seriesCellsOrDefault(preferences.getUInt("batCells", SERIES_CELLS_DEFAULT));
 
     // Load motor temperatures (defaults from original config.h)
     motorMaxTemp = preferences.getInt("motMaxT", getDefaultMotorMaxTemp());
@@ -202,6 +204,7 @@ void Settings::save() {
     preferences.putUInt("batCap", batteryCapacityMah);
     preferences.putUInt("batMinV", batteryMinVoltage);
     preferences.putUInt("batMaxV", batteryMaxVoltage);
+    preferences.putUInt("batCells", seriesCells);
     preferences.putInt("motMaxT", motorMaxTemp);
     preferences.putInt("motRedT", motorTempReductionStart);
     preferences.putInt("escMaxT", escMaxTemp);
@@ -229,20 +232,28 @@ void Settings::setBatteryCapacityMah(uint16_t mAh) {
     batteryCapacityMah = mAh;
 }
 
-uint16_t Settings::getBatteryMinVoltage() const {
+uint32_t Settings::getBatteryMinVoltage() const {
     return batteryMinVoltage;
 }
 
-void Settings::setBatteryMinVoltage(uint16_t mv) {
+void Settings::setBatteryMinVoltage(uint32_t mv) {
     batteryMinVoltage = mv;
 }
 
-uint16_t Settings::getBatteryMaxVoltage() const {
+uint32_t Settings::getBatteryMaxVoltage() const {
     return batteryMaxVoltage;
 }
 
-void Settings::setBatteryMaxVoltage(uint16_t mv) {
+void Settings::setBatteryMaxVoltage(uint32_t mv) {
     batteryMaxVoltage = mv;
+}
+
+uint8_t Settings::getSeriesCells() const {
+    return seriesCells;
+}
+
+void Settings::setSeriesCells(uint8_t cells) {
+    seriesCells = cells;
 }
 
 int32_t Settings::getMotorMaxTemp() const {
@@ -289,11 +300,11 @@ uint16_t Settings::getDefaultBatteryCapacity() const {
     return getBoardConfig().defaultBatteryCapacity;
 }
 
-uint16_t Settings::getDefaultBatteryMinVoltage() const {
+uint32_t Settings::getDefaultBatteryMinVoltage() const {
     return 44100;  // 44.100 V - ~3.15 V per cell (14S)
 }
 
-uint16_t Settings::getDefaultBatteryMaxVoltage() const {
+uint32_t Settings::getDefaultBatteryMaxVoltage() const {
     return 58500;  // 58.500 V - 4.15 V per cell (14S)
 }
 

@@ -218,7 +218,7 @@ void TmotorCan::handleEscStatus(twai_message_t *canMsg) {
         // Extract voltage (float16, bytes 6-7, little-endian)
         uint16_t voltageFloat16 = parseUint16LE(escStatusBuffer, ESC_STATUS_VOLTAGE_OFFSET);
         float voltage = convertFloat16ToFloat(voltageFloat16);
-        batteryVoltageMilliVolts = (uint16_t)(voltage * 1000.0f + 0.5f);
+        batteryVoltageMilliVolts = (uint32_t)(voltage * 1000.0f + 0.5f);
 
         // Extract current (float16, bytes 8-9, little-endian)
         uint16_t currentFloat16 = parseUint16LE(escStatusBuffer, ESC_STATUS_CURRENT_OFFSET);

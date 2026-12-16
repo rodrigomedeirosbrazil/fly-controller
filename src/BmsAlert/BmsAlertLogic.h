@@ -34,7 +34,7 @@ static const int16_t  BMS_ALERT_TEMP_EXIT_MARGIN_C      = 3;
 
 // Per-cell cutoff from the pack minimum voltage. 0 when cellCount == 0
 // (low-cell alert disabled).
-inline uint16_t perCellCutoffMv(uint16_t packMinMv, uint8_t cellCount) {
+inline uint16_t perCellCutoffMv(uint32_t packMinMv, uint8_t cellCount) {
     if (cellCount == 0) return 0;
     return (uint16_t)(packMinMv / cellCount);
 }

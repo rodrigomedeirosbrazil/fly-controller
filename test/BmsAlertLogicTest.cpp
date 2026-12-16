@@ -36,6 +36,7 @@ static uint8_t feed(BmsAlertLogic& l, const BmsAlertReading& r, const BmsAlertTh
 }
 
 void test_per_cell_cutoff() { assert(perCellCutoffMv(44100, 14) == 3150); }
+void test_per_cell_cutoff_24s() { assert(perCellCutoffMv(75600, 24) == 3150); }
 void test_per_cell_cutoff_zero_cells() { assert(perCellCutoffMv(44100, 0) == 0); }
 
 void test_low_cell_needs_both_conditions() {
@@ -133,6 +134,7 @@ void test_debounce_across_millis_rollover() {
 
 int main() {
     test_per_cell_cutoff();
+    test_per_cell_cutoff_24s();
     test_per_cell_cutoff_zero_cells();
     test_low_cell_needs_both_conditions();
     test_low_cell_disabled_without_cutoff();

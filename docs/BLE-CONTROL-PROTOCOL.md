@@ -96,11 +96,37 @@ Capability bits:
 | `0x0004` | Motor temp source is selectable |
 | `0x0008` | retired — remote throttle link (ESP-NOW remote removed 2026-11-17); reserved, never set |
 
-`protocolVersion` is a **diagnostic, not a compatibility gate.** It is bumped
-only when an existing field moves or changes meaning — precisely the case the
-append rule does *not* rescue, since appending saves nothing if offsets
-shifted underneath. Gate on the telemetry struct's own `ver` and on the
-received length instead, and log `protocolVersion` for support.
+`protocolVersion` is bumped only when an existing field moves or changes
+meaning — precisely the case the append rule does *not* rescue, since
+appending saves nothing if offsets shifted underneath. It is currently **2**
+(see "Protocol v2" below), and a client that decodes only some versions must
+check it: a v1 decoder reading v2 would show the pack voltage 10 times too
+small. The telemetry struct's own `ver` carries the same number.
+
+### Protocol v2 (differences from v1)
+
+Same fields and offsets; pack voltage changes unit and the cell count is new.
+This is the complete list.
+
+| Struct | Offset | v1 | v2 |
+|---|---|---|---|
+| `TELEMETRY` | 14 | `uint16 batteryMv`, 1 mV | `uint16 batteryCv`, 10 mV |
+| `Power` group | 2 | `uint16 minVoltageMv` | `uint16 minVoltageCv`, 10 mV |
+| `Power` group | 4 | `uint16 maxVoltageMv` | `uint16 maxVoltageCv`, 10 mV |
+| `Power` group | 11 | absent | `uint8 seriesCells`, 10–26 |
+
+- `TELEMETRY` stays 79 bytes; the Power group grows from 11 to 12 bytes.
+- `bmsPackMv` and the per-cell fields stay in mV.
+- mV to 10 mV rounds to nearest, saturating at 65535 (655.35 V).
+- **`CFG_SET` Power needs the full 12-byte struct** (13 bytes with the group
+  byte). A shorter write is `ERR_BAD_ARG` and changes nothing: this is what
+  stops a v1 app, which sends 9 bytes in mV, from storing a wrong voltage.
+  Fields appended after v2 are optional again; other groups keep the prefix
+  rule.
+- Validation: the minimum and the maximum must each be within 2.5–4.5 V times
+  `seriesCells`; `seriesCells` outside 10–26 is `ERR_BAD_ARG`.
+- A saved change of `seriesCells` re-arms the boot recalibration, so the
+  coulomb count is set again from the pack voltage.
 
 ## `TELEMETRY` — 79 bytes at 1 Hz
 
@@ -135,7 +161,7 @@ capacity at 74–77 is the fourth: firmware without it sends 74. The BMS alerts 
 | 11 | `uint8` | `powerScale` | disarm-ramp scale |
 | 12 | `uint8` | `armCharge` | arming-gesture progress |
 | 13 | `uint8` | `limitCauses` | see below |
-| 14 | `uint16` | `batteryMv` | |
+| 14 | `uint16` | `batteryCv` | pack voltage, 10 mV (v1: `batteryMv`, 1 mV) |
 | 16 | `uint16` | `throttleRaw` | raw ADC |
 | 18 | `uint16` | `powerKwX10` | kW x 10 |
 | 20 | `int32` | `escCurrentMa` | signed: regen is legitimate |
@@ -378,7 +404,7 @@ validated as a pair.
 
 | Group | Id | Size | Fields |
 |---|---|---|---|
-| Power | 0 | 11 | `uint16` capacityMah, `uint16` minVoltageMv, `uint16` maxVoltageMv, `uint8` powerControlEnabled, `uint16` dividerRatioX100, `uint16` referenceCurrentA (offset 9) |
+| Power | 0 | 12 | `uint16` capacityMah, `uint16` minVoltageCv (10 mV), `uint16` maxVoltageCv (10 mV), `uint8` powerControlEnabled, `uint16` dividerRatioX100, `uint16` referenceCurrentA (offset 9), `uint8` seriesCells (offset 11) |
 | Thermal | 1 | 17 | `int32` motorReductionStartMc, `int32` motorMaxMc, `int32` escReductionStartMc, `int32` escMaxMc, `uint8` motorTempSource |
 | Bms | 2 | 13 | `uint8` bmsType, `uint8[6]` bmsMac, `uint16` lowCellDeltaGateMv (offset 7), `uint16` maxDeltaMv (offset 9), `int16` tempLimitC (offset 11) |
 | System | 3 | 8 | `uint8` buzzerVolume, `uint8` throttleSource (retired, always 0), `uint8[6]` remoteMac (retired, always zero) |
@@ -409,7 +435,8 @@ set.
 **`CFG_SET` applies only the prefix it receives.** The firmware seeds the
 struct from current values and overlays what arrived, so an older client
 sending a short struct updates the fields it knows and leaves the rest alone.
-A client may therefore send a truncated struct deliberately. Ranges are
+A client may therefore send a truncated struct deliberately, except for the
+Power group, which must be sent whole (see "Protocol v2"). Ranges are
 validated against `Settings/SettingsValidation.h`; a failure is `ErrBadArg`
 and nothing is written.
 

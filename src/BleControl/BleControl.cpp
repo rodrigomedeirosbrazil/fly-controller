@@ -305,10 +305,10 @@ void BleControl::fillTelemetry(ControlTelemetry& t) const {
     t.armCharge   = button.getArmCharge();
     t.limitCauses = powerAlert.getActiveCauses();
 
-    const uint16_t batteryMv  = telemetry.getBatteryVoltageMilliVolts();
+    const uint32_t batteryMv  = telemetry.getBatteryVoltageMilliVolts();
     const uint32_t currentMa  = telemetry.getBatteryCurrentMilliAmps();
 
-    t.batteryMv   = batteryMv;
+    t.batteryCv   = milliVoltsToCv(batteryMv);
     t.throttleRaw = (uint16_t) throttle.getThrottleRaw();
     if (isPowerKwAvailable()) {
         // uint64_t is load-bearing. A 32-bit product overflows above ~73 A at
@@ -437,11 +437,12 @@ ControlStatus BleControl::handleCfgGet(const QueuedRequest& req, uint8_t* out, u
         case ConfigGroup::Power: {
             ConfigPower cfg;
             cfg.batteryCapacityMah      = settings.getBatteryCapacityMah();
-            cfg.batteryMinVoltageMv     = settings.getBatteryMinVoltage();
-            cfg.batteryMaxVoltageMv     = settings.getBatteryMaxVoltage();
+            cfg.batteryMinVoltageCv     = milliVoltsToCv(settings.getBatteryMinVoltage());
+            cfg.batteryMaxVoltageCv     = milliVoltsToCv(settings.getBatteryMaxVoltage());
             cfg.powerControlEnabled     = settings.getPowerControlEnabled() ? 1 : 0;
             cfg.voltageDividerRatioX100 = (uint16_t) lroundf(settings.getVoltageDividerRatio() * 100.0f);
             cfg.referenceCurrentA       = settings.getReferenceCurrentA();
+            cfg.seriesCells             = settings.getSeriesCells();
             memcpy(out, &cfg, sizeof(cfg));
             outLen = sizeof(cfg);
             return ControlStatus::Ok;
@@ -499,15 +500,19 @@ ControlStatus BleControl::handleCfgSet(const QueuedRequest& req) {
 
     switch (group) {
         case ConfigGroup::Power: {
+            if (!configPowerSetIsComplete(bodyLen)) {
+                return ControlStatus::ErrBadArg;
+            }
             ConfigPower cfg;
             if (!seedCurrentConfig(req, &cfg, sizeof(cfg))) {
                 return ControlStatus::ErrBadArg;
             }
             copyKnownPrefix(&cfg, sizeof(cfg), body, bodyLen);
 
-            const SettingsError err = validatePower(cfg.batteryCapacityMah,
-                                                    cfg.batteryMinVoltageMv,
-                                                    cfg.batteryMaxVoltageMv);
+            const uint32_t minMv = cvToMilliVolts(cfg.batteryMinVoltageCv);
+            const uint32_t maxMv = cvToMilliVolts(cfg.batteryMaxVoltageCv);
+            const SettingsError err = validatePower(cfg.batteryCapacityMah, minMv, maxMv,
+                                                    cfg.seriesCells);
             if (err != SettingsError::None) {
                 return ControlStatus::ErrBadArg;
             }
@@ -521,8 +526,11 @@ ControlStatus BleControl::handleCfgSet(const QueuedRequest& req) {
             const bool referenceChanged = cfg.referenceCurrentA != settings.getReferenceCurrentA();
 
             settings.setBatteryCapacityMah(cfg.batteryCapacityMah);
-            settings.setBatteryMinVoltage(cfg.batteryMinVoltageMv);
-            settings.setBatteryMaxVoltage(cfg.batteryMaxVoltageMv);
+            const bool cellsChanged = cfg.seriesCells != settings.getSeriesCells();
+
+            settings.setBatteryMinVoltage(minMv);
+            settings.setBatteryMaxVoltage(maxMv);
+            settings.setSeriesCells(cfg.seriesCells);
             settings.setPowerControlEnabled(cfg.powerControlEnabled != 0);
             settings.setVoltageDividerRatio(ratio);
             settings.setReferenceCurrentA(cfg.referenceCurrentA);
@@ -531,6 +539,9 @@ ControlStatus BleControl::handleCfgSet(const QueuedRequest& req) {
             // Without this, Coulomb counting uses the old capacity until
             // reboot.
             batteryMonitor.setCapacity(settings.getBatteryCapacityMah());
+            if (cellsChanged) {
+                batteryMonitor.onSeriesCellsChanged();
+            }
 #if IS_XAG || IS_TMOTOR || IS_HOBBYWING
             batterySensor.setDividerRatio(settings.getVoltageDividerRatio());
 #endif
