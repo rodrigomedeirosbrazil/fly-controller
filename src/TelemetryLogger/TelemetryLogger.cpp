@@ -111,7 +111,7 @@ void TelemetryLogger::writeBatteryInfo(char* data, size_t size, size_t& used) {
         return;
     }
 
-    uint16_t millivolts = telemetry.getBatteryVoltageMilliVolts();
+    uint32_t millivolts = telemetry.getBatteryVoltageMilliVolts();
     char voltsText[16];
     formatMilliVolts(voltsText, sizeof(voltsText), millivolts);
     appendToBuffer(data, size, used, "%s,", voltsText);

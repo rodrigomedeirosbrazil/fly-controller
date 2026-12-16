@@ -17,7 +17,7 @@ public:
     void update();
 
     bool hasData() const;
-    uint16_t getBatteryVoltageMilliVolts() const;
+    uint32_t getBatteryVoltageMilliVolts() const;
     uint32_t getBatteryCurrentMilliAmps() const;
     /** Episodes of an implausible battery current since boot (diagnostic). */
     uint32_t getRejectedCurrentCount() const;

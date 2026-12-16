@@ -8,7 +8,7 @@ static const TelemetryBackend* s_backend_ptr = nullptr;
 #if IS_TMOTOR
 static void wrapUpdate() { tmotorTelemetry.update(); }
 static bool wrapHasData() { return tmotorTelemetry.hasData(); }
-static uint16_t wrapGetBatteryVoltageMilliVolts() { return tmotorTelemetry.getBatteryVoltageMilliVolts(); }
+static uint32_t wrapGetBatteryVoltageMilliVolts() { return tmotorTelemetry.getBatteryVoltageMilliVolts(); }
 static uint32_t wrapGetBatteryCurrentMilliAmps() { return tmotorTelemetry.getBatteryCurrentMilliAmps(); }
 static uint16_t wrapGetRpm() { return tmotorTelemetry.getRpm(); }
 static int32_t wrapGetMotorTempMilliCelsius() { return tmotorTelemetry.getMotorTempMilliCelsius(); }
@@ -27,7 +27,7 @@ static const TelemetryBackend s_backend = {
 #elif IS_XAG
 static void wrapUpdate() { xagTelemetry.update(); }
 static bool wrapHasData() { return xagTelemetry.hasData(); }
-static uint16_t wrapGetBatteryVoltageMilliVolts() { return xagTelemetry.getBatteryVoltageMilliVolts(); }
+static uint32_t wrapGetBatteryVoltageMilliVolts() { return xagTelemetry.getBatteryVoltageMilliVolts(); }
 static uint32_t wrapGetBatteryCurrentMilliAmps() { return xagTelemetry.getBatteryCurrentMilliAmps(); }
 static uint16_t wrapGetRpm() { return xagTelemetry.getRpm(); }
 static int32_t wrapGetMotorTempMilliCelsius() { return xagTelemetry.getMotorTempMilliCelsius(); }
@@ -49,7 +49,7 @@ static const TelemetryBackend s_backend = {
 #elif IS_HOBBYWING
 static void wrapUpdate() { hobbywingTelemetry.update(); }
 static bool wrapHasData() { return hobbywingTelemetry.hasData(); }
-static uint16_t wrapGetBatteryVoltageMilliVolts() { return hobbywingTelemetry.getBatteryVoltageMilliVolts(); }
+static uint32_t wrapGetBatteryVoltageMilliVolts() { return hobbywingTelemetry.getBatteryVoltageMilliVolts(); }
 static uint32_t wrapGetBatteryCurrentMilliAmps() { return hobbywingTelemetry.getBatteryCurrentMilliAmps(); }
 static uint16_t wrapGetRpm() { return hobbywingTelemetry.getRpm(); }
 static int32_t wrapGetMotorTempMilliCelsius() { return hobbywingTelemetry.getMotorTempMilliCelsius(); }
@@ -91,10 +91,10 @@ bool Telemetry::hasData() const {
     return bluetoothBms.hasData();
 }
 
-uint16_t Telemetry::getBatteryVoltageMilliVolts() const {
-    uint16_t v = s_backend_ptr && s_backend_ptr->getBatteryVoltageMilliVolts ? s_backend_ptr->getBatteryVoltageMilliVolts() : 0;
+uint32_t Telemetry::getBatteryVoltageMilliVolts() const {
+    uint32_t v = s_backend_ptr && s_backend_ptr->getBatteryVoltageMilliVolts ? s_backend_ptr->getBatteryVoltageMilliVolts() : 0;
     if (v == 0 && bluetoothBms.hasData()) {
-        return (uint16_t)bluetoothBms.getPackVoltageMilliVolts();
+        return bluetoothBms.getPackVoltageMilliVolts();
     }
     return v;
 }

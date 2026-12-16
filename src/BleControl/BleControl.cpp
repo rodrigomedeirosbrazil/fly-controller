@@ -305,10 +305,10 @@ void BleControl::fillTelemetry(ControlTelemetry& t) const {
     t.armCharge   = button.getArmCharge();
     t.limitCauses = powerAlert.getActiveCauses();
 
-    const uint16_t batteryMv  = telemetry.getBatteryVoltageMilliVolts();
+    const uint32_t batteryMv  = telemetry.getBatteryVoltageMilliVolts();
     const uint32_t currentMa  = telemetry.getBatteryCurrentMilliAmps();
 
-    t.batteryMv   = batteryMv;
+    t.batteryMv   = (uint16_t) batteryMv;  // wire field is 16-bit mV until protocol v2
     t.throttleRaw = (uint16_t) throttle.getThrottleRaw();
     if (isPowerKwAvailable()) {
         // uint64_t is load-bearing. A 32-bit product overflows above ~73 A at
@@ -437,8 +437,8 @@ ControlStatus BleControl::handleCfgGet(const QueuedRequest& req, uint8_t* out, u
         case ConfigGroup::Power: {
             ConfigPower cfg;
             cfg.batteryCapacityMah      = settings.getBatteryCapacityMah();
-            cfg.batteryMinVoltageMv     = settings.getBatteryMinVoltage();
-            cfg.batteryMaxVoltageMv     = settings.getBatteryMaxVoltage();
+            cfg.batteryMinVoltageMv     = (uint16_t) settings.getBatteryMinVoltage();
+            cfg.batteryMaxVoltageMv     = (uint16_t) settings.getBatteryMaxVoltage();
             cfg.powerControlEnabled     = settings.getPowerControlEnabled() ? 1 : 0;
             cfg.voltageDividerRatioX100 = (uint16_t) lroundf(settings.getVoltageDividerRatio() * 100.0f);
             cfg.referenceCurrentA       = settings.getReferenceCurrentA();

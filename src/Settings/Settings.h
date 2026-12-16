@@ -40,10 +40,10 @@ public:
     void setBatteryCapacityMah(uint16_t mAh);
 
     // Battery voltage
-    uint16_t getBatteryMinVoltage() const;
-    void setBatteryMinVoltage(uint16_t mv);
-    uint16_t getBatteryMaxVoltage() const;
-    void setBatteryMaxVoltage(uint16_t mv);
+    uint32_t getBatteryMinVoltage() const;
+    void setBatteryMinVoltage(uint32_t mv);
+    uint32_t getBatteryMaxVoltage() const;
+    void setBatteryMaxVoltage(uint32_t mv);
     uint8_t getSeriesCells() const;
     void setSeriesCells(uint8_t cells);
 
@@ -109,8 +109,8 @@ private:
 
     // Default values
     uint16_t getDefaultBatteryCapacity() const;
-    uint16_t getDefaultBatteryMinVoltage() const;
-    uint16_t getDefaultBatteryMaxVoltage() const;
+    uint32_t getDefaultBatteryMinVoltage() const;
+    uint32_t getDefaultBatteryMaxVoltage() const;
     int32_t getDefaultMotorMaxTemp() const;
     int32_t getDefaultMotorTempReductionStart() const;
     int32_t getDefaultEscMaxTemp() const;
@@ -125,8 +125,8 @@ private:
 #if IS_TMOTOR
     MotorTempSource motorTempSource;
 #endif
-    uint16_t batteryMinVoltage;
-    uint16_t batteryMaxVoltage;
+    uint32_t batteryMinVoltage;
+    uint32_t batteryMaxVoltage;
     uint8_t seriesCells;
     int32_t motorMaxTemp;
     int32_t motorTempReductionStart;

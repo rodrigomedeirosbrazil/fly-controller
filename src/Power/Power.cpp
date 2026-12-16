@@ -156,7 +156,7 @@ unsigned int Power::calcBatteryLimit() {
 
     if (!batteryContract_.shouldLimit(telemetry.isBatteryVoltageValid())) return 100;
 
-    uint16_t batteryMilliVolts = telemetry.getBatteryVoltageMilliVolts();
+    uint32_t batteryMilliVolts = telemetry.getBatteryVoltageMilliVolts();
     const unsigned int STEP_DECREASE = 5;
 
     if (batteryMilliVolts > settings.getBatteryMinVoltage()) {

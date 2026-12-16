@@ -15,7 +15,7 @@ public:
     void update();
 
     bool hasData() const;
-    uint16_t getBatteryVoltageMilliVolts() const;
+    uint32_t getBatteryVoltageMilliVolts() const;
     uint32_t getBatteryCurrentMilliAmps() const;
     uint16_t getRpm() const;
     bool isRpmFresh() const;
@@ -29,7 +29,7 @@ public:
 
 private:
     bool cachedHasData = false;
-    uint16_t cachedBatteryVoltageMilliVolts = 0;
+    uint32_t cachedBatteryVoltageMilliVolts = 0;
     uint32_t cachedBatteryCurrentMilliAmps = 0;
     uint16_t cachedRpm = 0;
     bool cachedRpmFresh = false;

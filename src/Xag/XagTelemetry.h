@@ -13,7 +13,7 @@ public:
     void update();
 
     bool hasData() const;
-    uint16_t getBatteryVoltageMilliVolts() const;
+    uint32_t getBatteryVoltageMilliVolts() const;
     uint32_t getBatteryCurrentMilliAmps() const { return 0; }
     uint16_t getRpm() const { return 0; }
     int32_t getMotorTempMilliCelsius() const;
@@ -31,7 +31,7 @@ public:
 
 private:
     bool cachedHasData = false;
-    uint16_t cachedBatteryVoltageMilliVolts = 0;
+    uint32_t cachedBatteryVoltageMilliVolts = 0;
     int32_t cachedMotorTempMilliCelsius = 0;
     int32_t cachedEscTempMilliCelsius = 0;
     unsigned long cachedLastUpdate = 0;

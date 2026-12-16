@@ -21,13 +21,16 @@ public:
     // Usable mAh above the reserve that this pack voltage corresponds to, in
     // the coulomb-count window [SoC(batMinV), 100] -- the same scale as
     // getRemainingMah() with current, so the two can be compared directly.
-    uint32_t usableMahFromVoltage(uint16_t batteryMilliVolts) const;
+    uint32_t usableMahFromVoltage(uint32_t batteryMilliVolts) const;
     uint16_t getRemainingMah();        // Returns mAh remaining
     uint16_t getConsumedMah();         // Returns mAh consumed
     uint16_t getCapacity();            // Capacity in use, mAh (BMS-reported, else configured)
     // The configured capacity (CFG_SET). Resets to full when it becomes the
     // capacity in use; while a BMS capacity is in use it is only stored.
     void setCapacity(uint16_t mAh);
+    // The series cell count was saved: the count is set again from the voltage
+    // (boot calibration) with the new cell count.
+    void onSeriesCellsChanged();
     // The BMS-reported capacity (BmsCapacitySync). Runtime only, wins over the
     // configured one, and keeps the SoC % instead of resetting to full.
     void setBmsCapacity(uint16_t mAh);
@@ -55,10 +58,10 @@ private:
     void updateCoulombCount();
     void recalibrateFromVoltage(bool trustVoltageFully);
     uint8_t estimateSoCFromVoltageLiPo(uint32_t batteryMilliVolts) const;
-    uint8_t estimateSoCFromConfiguredVoltageRange(uint16_t batteryMilliVolts) const;
+    uint8_t estimateSoCFromConfiguredVoltageRange(uint32_t batteryMilliVolts) const;
     void getConfiguredSocWindow(uint8_t& socMin, uint8_t& socMax) const;
     uint32_t remainingMahFromScaledSoc(uint8_t scaledSoc) const;
-    uint8_t scaledSocFromVoltage(uint16_t batteryMilliVolts) const;
+    uint8_t scaledSocFromVoltage(uint32_t batteryMilliVolts) const;
     void updateUsableCapacity();
     uint32_t getUsableRemainingMah() const;
 };
