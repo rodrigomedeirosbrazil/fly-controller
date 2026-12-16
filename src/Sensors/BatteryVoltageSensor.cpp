@@ -1,4 +1,5 @@
 #include "BatteryVoltageSensor.h"
+#include "AdcRail.h"
 #include "../config.h"
 
 BatteryVoltageSensor::BatteryVoltageSensor(ReadFn readFn, ReadOkFn readOkFn, float dividerRatio, float adcVoltageRef)
@@ -52,5 +53,5 @@ void BatteryVoltageSensor::readVoltage() {
     float clampedMv = emaVoltageMilliVolts;
     if (clampedMv < 0.0f) clampedMv = 0.0f;
     voltageMilliVolts = (uint32_t)(clampedMv + 0.5f);
-    valid = validity.isValid((int)voltageMilliVolts, VALID_MIN_MV, VALID_MAX_MV);
+    valid = !isAdcRailed(adcValue) && validity.isValid((int)voltageMilliVolts, VALID_MIN_MV, VALID_MAX_MV);
 }

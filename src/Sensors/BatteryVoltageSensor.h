@@ -21,9 +21,10 @@ private:
     // Physically implausible battery-voltage bounds, in millivolts. A
     // disconnected divider reads near 0V (R2 pulls the tap to ground with no
     // path from the battery once R1 opens). 115 V covers a fully charged 26S
-    // pack (109 V); the v5 divider (ratio 37, 3.3 V supply) tops out near
-    // 122 V, so a railed input still fails the check. The reading is 32-bit,
-    // so an over-range value cannot wrap back into this band.
+    // pack (109 V). The band alone no longer rejects a railed input (the 14S
+    // divider rails at 94.7 V), so a raw count at full scale is rejected
+    // separately (AdcRail.h). The reading is 32-bit, so an over-range value
+    // cannot wrap back into this band.
     // See docs/superpowers/specs/2026-08-01-signal-validity-design.md.
     enum : int { VALID_MIN_MV = 5000, VALID_MAX_MV = 115000 };
 
