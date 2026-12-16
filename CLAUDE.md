@@ -119,7 +119,7 @@ while (canbus.receive(&msg)) {
 
 ## Power & Safety Logic
 
-- **Battery voltage:** Progressive reduction below nominal (configurable via Settings)
+- **Battery voltage:** Progressive reduction below nominal (configurable via Settings). Pack voltage is `uint32_t` mV and the cell count is a setting (`seriesCells`, NVS `batCells`, 10-26, default 14; a missing or out-of-range stored value reads as 14). Minimum and maximum are validated on write within 2.5-4.5 V per cell times the count (`validatePower`); stored values are not re-validated on load. SoC from voltage is per cell (`BatteryMonitor/CellSoc.h`). The sensor accepts 5000-115000 mV.
 - **Motor temp:** held at the configured maximum, not mapped on a linear curve. `ThermalHoldController` (`src/Power/`, pure, host-tested) keeps the reading about 4 °C under `Settings::getMotorMaxTemp()` (stored in millicelsius; factory default `getDefaultMotorMaxTemp()`) while the pilot asks for more than the motor can take; it starts earlier the faster the temperature rises (rise rate over 12 s, predicted 30 s ahead; a predictive cut needs the prediction 3 °C past the target). No predictive cut below 20 % throttle; at or above the maximum it keeps falling and can reach 0 %. The reduction start is no longer used by the limiter.
 - **T-Motor CAN motor temp:** EMA-filtered (tau 2 s) before derating, display and log (5 s lagged ~10 °C behind a 2 °C/s takeoff ramp, and above ~3 s the noise no longer improved, per a simulation on `20261121_002.csv`); an out-of-range sample is dropped, and the reading goes stale after 1 s without a plausible one.
 - **ESC temp:** same hold-at-maximum controller with the ESC maximum; factory maximums per board (`BoardConfig`): Tmotor 110°C, Hobbywing 110°C, XAG 80°C. The ESC reduction start is no longer used by the limiter.
@@ -138,7 +138,7 @@ All tunable parameters live in `Settings/` and are stored via `ESP32 Preferences
 
 ## BMS alerts
 
-`BmsAlert` (`src/BmsAlert/`) raises three informational alerts from BMS data: **low cell** (min cell at or under the per-cell cutoff *and* cell delta above a gate), **high delta** (delta above a maximum) and **high temperature** (BMS max probe temperature at or above a limit). The per-cell cutoff is `Settings::getBatteryMinVoltage()` divided by the cell count the BMS reports (`BluetoothBms::getCellCount()`, never `BATTERY_CELL_COUNT`); cell count 0 disables low cell. Defaults: delta gate 100 mV, max delta 200 mV, temp limit 55 C (ranges 20-500 mV, 50-1000 mV, 30-80 C, persisted in `Settings`). Hysteresis: low cell exits at cell >= cutoff + 50 mV or delta < gate - 10 mV; delta exits 10 mV under the max; temperature exits 3 C under the limit. Every edge is debounced 3 s (`BMS_ALERT_DEBOUNCE_MS`), except that unavailable BMS data clears the alerts at once. Availability alone is enough for that: every BMS driver clears its readings when the link drops (see `src/CLAUDE.md`, BluetoothBms).
+`BmsAlert` (`src/BmsAlert/`) raises three informational alerts from BMS data: **low cell** (min cell at or under the per-cell cutoff *and* cell delta above a gate), **high delta** (delta above a maximum) and **high temperature** (BMS max probe temperature at or above a limit). The per-cell cutoff is `Settings::getBatteryMinVoltage()` divided by the cell count the BMS reports (`BluetoothBms::getCellCount()`, never the configured `seriesCells`); cell count 0 disables low cell. Defaults: delta gate 100 mV, max delta 200 mV, temp limit 55 C (ranges 20-500 mV, 50-1000 mV, 30-80 C, persisted in `Settings`). Hysteresis: low cell exits at cell >= cutoff + 50 mV or delta < gate - 10 mV; delta exits 10 mV under the max; temperature exits 3 C under the limit. Every edge is debounced 3 s (`BMS_ALERT_DEBOUNCE_MS`), except that unavailable BMS data clears the alerts at once. Availability alone is enough for that: every BMS driver clears its readings when the link drops (see `src/CLAUDE.md`, BluetoothBms).
 
 Sound plays only while armed, reusing `TempProtectionAlertLogic`'s cadence (0, 10, 30, 60 s, then every 60 s, and a rising "all clear" motif when the mask returns to zero) with its own motif (`SoundEvent::BmsAlert`, three long 2200 Hz pulses) The bitmask is exposed by `getActiveAlerts()` regardless of armed state. **These alerts never reach `Power`: they never limit the motor and never disarm.** The decision logic is `src/BmsAlert/BmsAlertLogic.h`, host-tested in `test/BmsAlertLogicTest.cpp`.
 
@@ -244,6 +244,14 @@ layout is fixed with optional fields as **validity bits rather than absence**,
 and changes **append at the end only**, with the reader parsing
 `min(received, known)` (`copyKnownPrefix`). `CONTROL_PROTOCOL_VERSION` is
 bumped in both repos only when an existing field changes position or meaning.
+It is **2**: pack voltage on the wire is 10 mV (`batteryCv`, and the Power
+group's `batteryMinVoltageCv`/`batteryMaxVoltageCv`), and the Power group
+gained `seriesCells` (12 bytes). `CFG_SET POWER` must carry the whole struct
+(`configPowerSetIsComplete`); a v1 app's 9-byte write in mV answers
+`ErrBadArg` and stores nothing. A saved cell-count change re-arms the boot
+recalibration (`BatteryMonitor::onSeriesCellsChanged()`). The app must be
+released before the firmware; the v1-to-v2 differences are in
+`docs/BLE-CONTROL-PROTOCOL.md`.
 
 `CFG_GET`/`CFG_SET` work on four groups (`POWER`, `THERMAL`, `BMS`, `SYSTEM`)
 rather than individual keys, so paired values are validated together.

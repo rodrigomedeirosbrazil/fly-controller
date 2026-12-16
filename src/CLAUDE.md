@@ -78,7 +78,7 @@ Temperature motorTemp(
 
 ### Units
 - Temperatures: millicelsius (`int32_t`) — e.g. 25000 = 25.0°C
-- Voltages: millivolts (`uint16_t`) — e.g. 44100 = 44.1V
+- Voltages: millivolts — pack voltage is `uint32_t` (24S is 100.8 V), per-cell values `uint16_t`; e.g. 44100 = 44.1V
 - Currents: milliamps (`uint32_t`) — e.g. 50000 = 50.0A
 - Capacity: milliamp-hours (`uint16_t` / `uint32_t`)
 
@@ -195,7 +195,7 @@ Remaining **motor** time in whole minutes (floored): usable energy ÷ a slow ave
 Hands the BMS-reported nominal capacity to `BatteryMonitor` as the capacity in use, at runtime only (never `Settings`/NVS). Pure decision in `BmsCapacitySyncLogic.h` (host-tested in `test/BmsCapacitySyncLogicTest.cpp`); `BmsCapacitySync::handle()` runs just before `batteryMonitor.update()` each tick. See the root CLAUDE.md "BMS capacity sync".
 
 ### Settings — `Settings/`
-Persistent config via ESP32 `Preferences` (NVS). Stores: battery capacity/voltage range, motor/ESC temp limits, BMS type and MAC, config PIN, and buzzer volume (key `buzzVol`, 0-100%, default 85%). Initialized first in `setup()`.
+Persistent config via ESP32 `Preferences` (NVS). Stores: battery capacity, pack voltage range (`uint32_t` mV) and series cell count (`batCells`), motor/ESC temp limits, BMS type and MAC, config PIN, and buzzer volume (key `buzzVol`, 0-100%, default 85%). Initialized first in `setup()`.
 
 ### Telemetry — `Telemetry/`
 Unified facade over build-specific telemetry sources. `telemetry.getXxx()` delegates via a `TelemetryBackend` struct (function pointers, set at init time). Falls back to `bluetoothBms` data if the primary source returns zero. Consumers should always use `telemetry`, never call `tmotorTelemetry` directly. Battery current goes through `CurrentPlausibility.h` (host-tested): a magnitude above 1000 A is dropped to 0 and counted per episode (`getRejectedCurrentCount()`), and an implausible backend value never falls back to the BMS.
@@ -232,7 +232,7 @@ Hobbywing DroneCAN ESC at 500 kbps. The throttle reaches the ESC **only by PWM**
 XAG-specific PWM-only build. No CAN bus. `XagTelemetry` reads from ADC sensors only.
 
 ### Sensors — `Sensors/`
-`BatteryVoltageSensor`: voltage divider via `ReadFn` + `ReadOkFn` + divider ratio + ADS1115 VREF. Used in XAG, Tmotor and Hobbywing builds. `isValid()` checks the EMA-smoothed millivolt reading against a fixed plausible range (5000-65000 mV) plus I2C read health, via `SensorReadingValidity`.
+`BatteryVoltageSensor`: voltage divider via `ReadFn` + `ReadOkFn` + divider ratio + ADS1115 VREF. Used in XAG, Tmotor and Hobbywing builds. `isValid()` checks the EMA-smoothed millivolt reading against a fixed plausible range (5000-115000 mV) plus I2C read health, via `SensorReadingValidity`.
 
 ### BluetoothBms — `BluetoothBms/`
 Facade over the JBD, Daly, JK and ANT BLE BMS backends. Provides pack voltage, current, SoC, cell voltages. Acts as a fallback voltage/current source in `Telemetry`. Also supports BLE scanning for BMS device discovery, triggered from fly-app (`BMS_SCAN_START` / `BMS_SCAN_STATUS` / `BMS_SCAN_RESULT`). The scan-result accessors keep their `getWebScanResult*` names. `getDesignCapacityMah()` returns the pack's nominal capacity (JBD, JK, ANT) and 0 when not connected or unknown, feeding `BmsCapacitySync`. All four drivers clear their decoded readings and `hasData()`/`hasCellData()` in `applyResetConnectionLocked()`, so a dropped link reads as "no BMS data" rather than as frozen live values — which matters in flight, since a BMS never reconnects while armed.

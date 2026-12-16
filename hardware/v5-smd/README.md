@@ -63,7 +63,7 @@ Not checked:
 | ADS1115 | Footprint unchanged; the BOM orders the standard `ADS1115IDGSR` instead of the automotive part |
 | Unchanged | Board size, connector positions and pinouts (battery: GND on the pin nearest the board edge, + next to it), step-down footprints, ESP32, buzzer, CAN termination (R8, always on), throttle and button wired straight as on v4 |
 
-Firmware: no pin changes. On 24S the firmware still cannot read battery voltage above 65.5 V.
+Firmware: no pin changes. 24S is supported (pack voltage read up to 115 V, cell count set in the app); calibrate the divider ratio to about 37 first.
 
 A through-hole v5 draft (fuse, reverse-polarity diode, TVS, CAN termination jumper,
 throttle/button RC filters, 3-pin battery connector) was generated on 2026-11-23 and dropped

@@ -234,7 +234,7 @@ See docs/BLE-CONTROL-PROTOCOL.md for the wire contract.
 - Any ESC with PWM input (compatible with all modes)
 
 ### Battery
-- 14S Li-ion/Li-Po packs (configurable voltage)
+- 10S to 26S Li-ion/Li-Po packs (configurable cell count, default 14S, and voltage limits)
 
 ### Sensors
 - Hall Sensor (throttle)
