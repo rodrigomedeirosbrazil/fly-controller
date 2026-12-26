@@ -261,6 +261,11 @@ A battery or ESC bit means that ceiling is under 100 and is counted in
 pilot now or did in the last 10 s; only then is it counted in `powerPct`, so
 during the hold `powerPct` may already be back at 100.
 
+The motor bit with `powerPct` 0 is the motor emergency cutoff: the reading
+kept rising at the limiter's floor, or reached the cutoff temperature still
+rising under power. It stays until the motor has cooled and the throttle is
+released. There is no dedicated flag for it.
+
 ### `disarmReason`
 
 | Value | Code | Meaning |
