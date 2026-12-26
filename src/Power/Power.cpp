@@ -149,6 +149,7 @@ unsigned int Power::calcPower() {
         motorIn.referencePct = (uint8_t)min(baseRef, lastEscTempCeiling_);
         // `power` still holds the total ceiling of the previous update.
         motorIn.appliedOutputPct = (uint8_t)min(demandPct, power);
+        motorIn.pilotDemandPct = (uint8_t)demandPct;
         motorIn.params       = motorThermalLimitParams();
         motorReferencePct    = motorIn.referencePct;
 
