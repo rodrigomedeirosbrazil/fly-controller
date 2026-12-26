@@ -167,9 +167,10 @@ unsigned int Power::calcPower() {
 
     // The motor ceiling is under 100 % in normal flight, so it is reported only
     // while it clips the pilot (held).
+    // Disarmed there is nothing to report: the hold is cleared before it is read.
+    if (!armed) motorLimitReport_.reset();
     const bool motorClipping = armed && motorReferencePct > motorTempLimit;
     const bool reportMotor = motorLimitReport_.update(motorClipping, nowMs, LIMIT_REPORT_HOLD_MS);
-    if (!armed) motorLimitReport_.reset();
 
     uint8_t causes = POWER_LIMIT_NONE;
     if (batteryLimit < 100) causes |= POWER_LIMIT_BATTERY;
