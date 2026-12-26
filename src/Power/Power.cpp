@@ -17,7 +17,8 @@ Power::Power() {
 
 void Power::onArmed() {
     batteryContract_.onArmed();
-    motorTempHold_.reset();
+    motorThermalLimit_.resetSession();
+    motorLimitReport_.reset();
     escTempHold_.reset();
     lastMotorTempCeiling_ = 100;
     lastEscTempCeiling_ = 100;
@@ -51,6 +52,15 @@ static MotorTempOrigin configuredMotorTempOrigin() {
 #else
     return MotorTempOrigin::None;
 #endif
+}
+
+// The limiter constants follow the sensor in use, not the board: a T-Motor forced
+// to the NTC has an external sensor.
+static ThermalLimitParams motorThermalLimitParams() {
+    if (configuredMotorTempOrigin() == MotorTempOrigin::Ntc) {
+        return THERMAL_LIMIT_PARAMS_EXTERNAL_NTC;
+    }
+    return getBoardConfig().motorThermalLimit;
 }
 
 bool Power::isMotorTempProtecting() const {
@@ -98,6 +108,11 @@ unsigned int Power::getPower() {
     return power;
 }
 
+unsigned int Power::getReportedPower() {
+    getPower();   // refreshes the cache
+    return reportedPower_;
+}
+
 unsigned int Power::calcPower() {
     // Note: disabling power control here only stops the percentage-based
     // limiting below — battery disarm-on-signal-loss is a separate safety
@@ -105,29 +120,37 @@ unsigned int Power::calcPower() {
     // tick, and is not affected by this setting.
     if (!settings.getPowerControlEnabled()) {
         activeLimitCauses_ = POWER_LIMIT_NONE;
-        motorTempHold_.reset();
+        motorThermalLimit_.resetSession();
+        motorLimitReport_.reset();
         escTempHold_.reset();
         lastMotorTempCeiling_ = 100;
         lastEscTempCeiling_ = 100;
+        reportedPower_ = 100;
         return 100;
     }
     const uint32_t nowMs = millis();
     unsigned int batteryLimit   = calcBatteryLimit();
     unsigned int motorTempLimit = 100;
     unsigned int escTempLimit   = 100;
+    unsigned int motorReferencePct = 0;
+    const bool armed = throttle.isArmed();
 
     // Disarmed: the controllers are frozen (reset on the next arm) and the
     // thermal ceilings are 100.
-    if (throttle.isArmed()) {
+    if (armed) {
         const unsigned int demandPct = min((unsigned int)(throttle.getDemandPpm() / 10000u), 100u);
         const unsigned int baseRef   = min(demandPct, batteryLimit);
 
-        ThermalHoldInput motorIn{};
+        ThermalLimitInput motorIn{};
         motorIn.nowMs        = nowMs;
         motorIn.tempMc       = telemetry.getMotorTempMilliCelsius();
         motorIn.protecting   = isMotorTempProtecting();
         motorIn.maxMc        = settings.getMotorMaxTemp();
         motorIn.referencePct = (uint8_t)min(baseRef, lastEscTempCeiling_);
+        // `power` still holds the total ceiling of the previous update.
+        motorIn.appliedOutputPct = (uint8_t)min(demandPct, power);
+        motorIn.params       = motorThermalLimitParams();
+        motorReferencePct    = motorIn.referencePct;
 
         ThermalHoldInput escIn{};
         escIn.nowMs        = nowMs;
@@ -136,17 +159,24 @@ unsigned int Power::calcPower() {
         escIn.maxMc        = settings.getEscMaxTemp();
         escIn.referencePct = (uint8_t)min(baseRef, lastMotorTempCeiling_);
 
-        motorTempLimit = motorTempHold_.update(motorIn);
+        motorTempLimit = motorThermalLimit_.update(motorIn);
         escTempLimit   = escTempHold_.update(escIn);
     }
     lastMotorTempCeiling_ = motorTempLimit;
     lastEscTempCeiling_   = escTempLimit;
 
+    // The motor ceiling is under 100 % in normal flight, so it is reported only
+    // while it clips the pilot (held).
+    const bool motorClipping = armed && motorReferencePct > motorTempLimit;
+    const bool reportMotor = motorLimitReport_.update(motorClipping, nowMs, LIMIT_REPORT_HOLD_MS);
+    if (!armed) motorLimitReport_.reset();
+
     uint8_t causes = POWER_LIMIT_NONE;
-    if (batteryLimit < 100)   causes |= POWER_LIMIT_BATTERY;
-    if (motorTempLimit < 100) causes |= POWER_LIMIT_MOTOR_TEMP;
-    if (escTempLimit < 100)   causes |= POWER_LIMIT_ESC_TEMP;
+    if (batteryLimit < 100) causes |= POWER_LIMIT_BATTERY;
+    if (reportMotor)        causes |= POWER_LIMIT_MOTOR_TEMP;
+    if (escTempLimit < 100) causes |= POWER_LIMIT_ESC_TEMP;
     activeLimitCauses_ = causes;
+    reportedPower_ = min(min(batteryLimit, escTempLimit), reportMotor ? motorTempLimit : 100u);
 
     return min(min(batteryLimit, motorTempLimit), escTempLimit);
 }

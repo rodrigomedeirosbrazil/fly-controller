@@ -300,7 +300,7 @@ void BleControl::fillTelemetry(ControlTelemetry& t) const {
     t.socCc       = batteryMonitor.getSoC();
     t.socVolt     = batteryMonitor.getSoCFromVoltage();
     t.throttlePct = (uint8_t) throttle.getThrottlePercentage();
-    t.powerPct    = (uint8_t) power.getPower();
+    t.powerPct    = (uint8_t) power.getReportedPower();
     t.powerScale  = button.getPowerScale();
     t.armCharge   = button.getArmCharge();
     t.limitCauses = powerAlert.getActiveCauses();

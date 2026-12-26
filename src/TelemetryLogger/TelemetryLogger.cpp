@@ -115,7 +115,7 @@ void TelemetryLogger::writeBatteryInfo(char* data, size_t size, size_t& used) {
 
 void TelemetryLogger::writeThrottleInfo(char* data, size_t size, size_t& used) {
     unsigned int throttlePercentage = throttle.getThrottlePercentage();
-    unsigned int powerPercentage = power.getPower();
+    unsigned int powerPercentage = power.getReportedPower();
 
     appendToBuffer(data, size, used, "%u,%u,", throttlePercentage, powerPercentage);
 }

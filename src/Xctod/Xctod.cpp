@@ -146,7 +146,7 @@ void Xctod::writeBatteryInfo(char* data, size_t size, size_t& used) {
 void Xctod::writeThrottleInfo(char* data, size_t size, size_t& used) {
     unsigned int throttlePercentage = throttle.getThrottlePercentage();
     unsigned int throttleRaw = throttle.getThrottleRaw();
-    unsigned int powerPercentage = power.getPower();
+    unsigned int powerPercentage = power.getReportedPower();
 
     appendToBuffer(data, size, used, "%u,%u,%u,", throttlePercentage, throttleRaw, powerPercentage);
 }

@@ -3,6 +3,7 @@
 
 #include <stdbool.h>
 #include <stdint.h>
+#include "Power/ThermalLimitController.h"
 #include "ThrottleOutput/ThrottleOutputLogic.h"
 
 /**
@@ -17,6 +18,7 @@ struct BoardConfig {
     int32_t defaultEscMaxTemp;
     int32_t defaultEscTempReductionStart;
     uint16_t defaultReferenceCurrentA;  // seed of the remaining-flight-time average, A
+    ThermalLimitParams motorThermalLimit;  // motor temperature limiter, by sensor type
 };
 
 const BoardConfig& getBoardConfig();
