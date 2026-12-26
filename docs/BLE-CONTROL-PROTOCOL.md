@@ -157,7 +157,7 @@ capacity at 74–77 is the fourth: firmware without it sends 74. The BMS alerts 
 | 7 | `uint8` | `socCc` | % — coulomb counting |
 | 8 | `uint8` | `socVolt` | % — from voltage |
 | 9 | `uint8` | `throttlePct` | pilot demand 0-100 % (engage gate, continuous rescale, top 3 % of travel = 100 %), not the limited output; no 0 to 5 % jump |
-| 10 | `uint8` | `powerPct` | available power after derating |
+| 10 | `uint8` | `powerPct` | available power after derating: lowest of the battery and ESC ceilings, and of the motor temperature ceiling while it is clipping the pilot (held 10 s) |
 | 11 | `uint8` | `powerScale` | disarm-ramp scale |
 | 12 | `uint8` | `armCharge` | arming-gesture progress |
 | 13 | `uint8` | `limitCauses` | see below |
@@ -256,7 +256,10 @@ client must check the state rather than the value.
 | `0x02` | Motor temperature |
 | `0x04` | ESC temperature |
 
-Non-zero means `powerPct` is below 100 for that reason.
+A battery or ESC bit means that ceiling is under 100 and is counted in
+`powerPct`. The motor bit means the motor temperature ceiling is clipping the
+pilot now or did in the last 10 s; only then is it counted in `powerPct`, so
+during the hold `powerPct` may already be back at 100.
 
 ### `disarmReason`
 

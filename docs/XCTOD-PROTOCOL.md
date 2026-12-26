@@ -36,7 +36,7 @@ value after the prefix). Apps that read by position (e.g. XCTrack's
 | 4 | `power_kw` | `kW.d` | computed from voltage × current | voltage invalid, or current unavailable |
 | 5 | `throttle_percent` | integer % | `throttle.getThrottlePercentage()` (pilot demand: continuous from the engage point, no 0 to 5 % jump, top 3 % = 100) | never |
 | 6 | `throttle_raw` | integer | `throttle.getThrottleRaw()` | never |
-| 7 | `power_percent` | integer % | `power.getPower()` | never |
+| 7 | `power_percent` | integer % | `power.getReportedPower()`: lowest of the battery and ESC ceilings, and of the motor temperature ceiling while it is clipping the pilot (held 10 s) | never |
 | 8 | `motor_temp` | integer °C | `telemetry.getMotorTempMilliCelsius()` | motor temp signal not `Valid` |
 | 9 | `motor_temp_src` | `can` / `ntc` | `telemetry.getMotorTempOrigin()` | XAG and Hobbywing builds, or before the first Tmotor reading |
 | 10 | `rpm` | integer | `telemetry.getRpm()` | current/RPM not available (see `isCurrentAvailable()`) |
@@ -99,7 +99,7 @@ header.
 | `battery_percent_voltage` | SoC estimated from the pack voltage, % |
 | `voltage` | pack voltage, V; blank when the reading is not valid |
 | `throttle_percent` | pilot demand, 0-100 |
-| `power_percent` | power ceiling after derating, 0-100 |
+| `power_percent` | lowest of the battery and ESC ceilings, and of the motor temperature ceiling while it is clipping the pilot (held 10 s), 0-100 |
 | `motor_temp` | motor temperature, °C (on T-Motor CAN, the EMA-filtered value); blank when not valid |
 | `rpm` | motor RPM; blank on builds without a current reading |
 | `esc_temp` | ESC temperature, °C; blank when not valid |

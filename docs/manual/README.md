@@ -105,12 +105,12 @@ Se o sensor de tensão já estiver inválido no momento de armar, o sistema arma
 O controlador reduz a potência máxima com base em três fontes: tensão da bateria, temperatura do motor e temperatura do ESC. Vale o limite mais restritivo dos três. Você pode abrir o acelerador todo, mas o ESC recebe no máximo o teto permitido.
 
 - **Bateria:** abaixo da tensão mínima configurada, a potência é reduzida progressivamente. Ao armar, o piso de potência da bateria é reajustado.
-- **Motor:** o controlador segura a temperatura cerca de 4 °C abaixo da temperatura máxima configurada enquanto você pede mais potência do que o motor aguenta. O corte começa mais cedo quanto mais rápido a temperatura sobe, e não há corte preditivo com o acelerador abaixo de 20 %. Na temperatura máxima ou acima dela a potência continua caindo e pode chegar a 0 %. A temperatura vem do CAN (T-Motor) ou do sensor NTC. No T-Motor, a temperatura do CAN é suavizada ao longo de alguns segundos, então o limite do motor muda de forma gradual.
-- **ESC:** igual ao motor, com os limites do ESC. A temperatura vem do CAN (T-Motor e Hobbywing) ou do sensor analógico (XAG).
+- **Motor:** o teto desce de forma gradual quando a temperatura se aproxima da máxima configurada, e o controlador procura segurá-la cerca de 4 °C abaixo dela. A velocidade com que a temperatura sobe, sozinha, não provoca corte. Quanto mais acelerador em uso, mais cedo a redução começa: com aceleração moderada, não há corte enquanto a temperatura está longe da máxima; com o acelerador quase todo aberto, ela pode começar em poucos segundos, principalmente com o sensor NTC externo. Durante o voo, o controlador aprende o nível de potência que o motor sustenta e não corta abaixo dele enquanto a temperatura não passa desses 4 °C abaixo da máxima. Acima disso a potência continua caindo e, na máxima, pode chegar a 0 %. O nível aprendido é esquecido ao desligar o controlador, então a primeira aproximação do limite depois de ligar é mais cautelosa. A temperatura vem do CAN (T-Motor) ou do sensor NTC. No T-Motor, a temperatura do CAN é suavizada ao longo de alguns segundos.
+- **ESC:** o controlador segura a temperatura cerca de 4 °C abaixo da máxima configurada do ESC enquanto você pede mais potência do que ele aguenta. O corte começa mais cedo quanto mais rápido a temperatura sobe, e não há corte preditivo com o acelerador abaixo de 20 %. Na temperatura máxima ou acima dela a potência continua caindo e pode chegar a 0 %. A temperatura vem do CAN (T-Motor e Hobbywing) ou do sensor analógico (XAG).
 
-O teto de potência por temperatura desce no máximo 10 % por segundo e volta no máximo 2 % por segundo, para a potência não oscilar com pequenas variações da leitura. Enquanto a temperatura ainda está a mais de 40 °C do máximo, ele desce só 3 % por segundo, para a decolagem não sofrer um corte brusco. Depois de ativo, o limitador só volta a 100 % depois de 10 segundos seguidos sem cortar o acelerador, e é zerado a cada desarme e armamento. Se o sensor deixar de dar leitura, o teto sobe a 2 % por segundo e o motor nunca é cortado por isso.
+No motor, o teto desce no máximo 10 % por segundo e volta no máximo 5 % por segundo. No ESC, desce no máximo 10 % por segundo e volta no máximo 2 % por segundo; enquanto a temperatura do ESC está a mais de 40 °C do máximo, desce só 3 % por segundo, e depois de ativo o limite só volta a 100 % depois de 10 segundos seguidos sem cortar o acelerador. Os limites de temperatura são reiniciados a cada desarme e armamento (o nível aprendido do motor é mantido). Se o sensor deixar de dar leitura, o teto volta aos poucos e o motor nunca é cortado por isso.
 
-O controlador só apita enquanto está de fato cortando o acelerador, ou seja, quando você pede mais potência do que o teto permite. Se o teto está ativo mas o acelerador está abaixo dele, o app mostra a limitação e não há som. Voando junto ao teto, o aviso se repete no máximo a cada 10 segundos.
+O controlador só apita enquanto está de fato cortando o acelerador, ou seja, quando você pede mais potência do que o teto permite. Se o teto da bateria ou do ESC está ativo mas o acelerador está abaixo dele, o app mostra a limitação e não há som. O teto do motor só aparece no app, no XCTrack e no registro de voo enquanto está cortando o acelerador, e por mais 10 segundos. Voando junto ao teto, o aviso se repete no máximo a cada 10 segundos.
 
 Os limites são configurados no Aerovolt App (veja Configurações).
 
@@ -120,7 +120,7 @@ Os limites são configurados no Aerovolt App (veja Configurações).
 
 A perda de um sensor de temperatura nunca corta o motor. Sem leitura confiável do motor ou do ESC, o sistema:
 
-- libera aos poucos o limite daquele sensor, cerca de 2 % por segundo, sem saltar para a potência total;
+- libera aos poucos o limite daquele sensor (cerca de 5 % por segundo no motor e 2 % no ESC), sem saltar para a potência total;
 - depois de 2 segundos sem o sensor, toca o alarme de proteção de temperatura desligada: duas notas descendentes, uma aguda curta e uma grave longa;
 - repete o alarme aos 10 s, 30 s e 60 s, e depois a cada minuto, enquanto o sensor continuar fora;
 - quando todos os sensores voltam por 2 segundos seguidos, toca duas notas ascendentes curtas e a limitação volta a funcionar.
@@ -396,7 +396,7 @@ Com um BMS JBD, JK ou ANT conectado, o controlador usa a capacidade que o BMS in
 | Parâmetro | Descrição | Faixa |
 |---|---|---|
 | **Motor: início da redução** | Não é mais usado pelo limitador de potência (continua gravado e validado). | 0 a 150 °C |
-| **Motor: máximo** | Temperatura em que o motor trabalha quando exigido: o limitador segura cerca de 4 °C abaixo dela e nunca deixa passar. | 0 a 150 °C |
+| **Motor: máximo** | Temperatura limite do motor: o limitador reduz a potência aos poucos para mantê-lo cerca de 4 °C abaixo dela. | 0 a 150 °C |
 | **ESC: início da redução** | Não é mais usado pelo limitador de potência (continua gravado e validado). | 0 a 150 °C |
 | **ESC: máximo** | Temperatura em que o ESC trabalha quando exigido: o limitador segura cerca de 4 °C abaixo dela e nunca deixa passar. | 0 a 150 °C |
 | **Origem da temperatura do motor** | CAN ou NTC. Aparece só nos controladores que permitem escolher. | CAN ou NTC |
