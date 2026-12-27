@@ -24,6 +24,9 @@ constexpr float    THERMAL_LIMIT_NOT_RISING_C_PER_S = 0.01f;
 constexpr float    THERMAL_LIMIT_RISING_C_PER_S     = 0.02f;
 constexpr float    THERMAL_LIMIT_UP_PCT_PER_S       = 5.0f;
 constexpr float    THERMAL_LIMIT_DOWN_PCT_PER_S     = 10.0f;
+// Within this of the target (and over it) the ceiling climbs at the sensor's own rate
+// (ThermalLimitParams::upNearTargetPctPerS).
+constexpr int32_t  THERMAL_LIMIT_NEAR_TARGET_MC     = 8000;
 constexpr float    THERMAL_LIMIT_QS_MAX             = 0.6f;
 constexpr uint32_t THERMAL_LIMIT_MAX_DT_MS          = 1000;
 constexpr uint8_t  THERMAL_LIMIT_HISTORY_SIZE       = 64;   // 30 s at 500 ms, with slack
@@ -77,15 +80,23 @@ struct ThermalLimitParams {
     int32_t  cutoffCapMc;         // ... never over this (under the top of the sensor's valid range)
     float    cutoffRiseC;         // rise of the reading with the limiter holding the floor that cuts
     float    cutoffLeadS;         // the cutoff compares reading + this x rise rate
+    float    upNearTargetPctPerS; // climb rate of the ceiling within THERMAL_LIMIT_NEAR_TARGET_MC of the target
 };
 // In-winding sensor (T-Motor CAN): fast, so the gain is measured during each boost. Its reading
 // is filtered over 2 s and dropped above 160 C: without the lead, a locked rotor (4 C/s) takes
 // the raw value out of range while the filtered one is still under the cutoff temperature.
+// Near the target 1 C of reading moves the ceiling by several points and the reading follows
+// the current within seconds: climbing back at the full rate made the ceiling swing in flight
+// (2026-12-27), so there it climbs at 2 %/s. 1 %/s damped more in simulation but passed the
+// maximum with the sensor delayed 8 s in the closed-loop tests.
 constexpr ThermalLimitParams THERMAL_LIMIT_PARAMS_IN_WINDING = {60.0f, 4.0f, true, 5.0f,  10.0f, 1.5f, 10.0f,
-                                                                4000,  10.0f, 155000, 5.0f, 2.0f};
-// External NTC: the reading shows the heating too late to measure the gain in time.
+                                                                4000,  10.0f, 155000, 5.0f, 2.0f, 2.0f};
+// External NTC: the reading shows the heating too late to measure the gain in time. It keeps
+// the full climb rate near the target: the slower one raised the peak with 1.5 times the heat
+// in the closed-loop tests.
 constexpr ThermalLimitParams THERMAL_LIMIT_PARAMS_EXTERNAL_NTC = {70.0f, 8.0f, false, 0.0f,  70.0f, 0.0f, 20.0f,
-                                                                  6000,  15.0f, 145000, 10.0f, 0.0f};
+                                                                  6000,  15.0f, 145000, 10.0f, 0.0f,
+                                                                  THERMAL_LIMIT_UP_PCT_PER_S};
 
 struct ThermalLimitInput {
     uint32_t nowMs;
@@ -177,7 +188,9 @@ public:
         float ceiling = 100.0f * powf(ceilingHeat, 1.0f / THERMAL_LIMIT_EXPONENT);
         if (temp >= maxC) ceiling = fminf(ceiling, lowest);
         ceiling  = fmaxf(ceiling, lowest);
-        ceiling  = fminf(ceiling, applied_ + THERMAL_LIMIT_UP_PCT_PER_S * dt);
+        const bool  nearTarget = in.tempMc >= in.maxMc - THERMAL_LIMIT_MARGIN_MC - THERMAL_LIMIT_NEAR_TARGET_MC;
+        const float upRate     = nearTarget ? params_.upNearTargetPctPerS : THERMAL_LIMIT_UP_PCT_PER_S;
+        ceiling  = fminf(ceiling, applied_ + upRate * dt);
         applied_ = fminf(100.0f, fmaxf(floor_, ceiling));
 
         updateCutoff(in, temp, maxC, target, powered, elapsedMs, hasRate, rate);
@@ -219,7 +232,8 @@ private:
                a.learnsGain == b.learnsGain && a.gainSeconds == b.gainSeconds && a.gainMinC == b.gainMinC &&
                a.bandFactor == b.bandFactor && a.bandMinC == b.bandMinC && a.rateWindowMs == b.rateWindowMs &&
                a.cutoffOffsetC == b.cutoffOffsetC && a.cutoffCapMc == b.cutoffCapMc &&
-               a.cutoffRiseC == b.cutoffRiseC && a.cutoffLeadS == b.cutoffLeadS;
+               a.cutoffRiseC == b.cutoffRiseC && a.cutoffLeadS == b.cutoffLeadS &&
+               a.upNearTargetPctPerS == b.upNearTargetPctPerS;
     }
 
     uint8_t rounded() const { return static_cast<uint8_t>(applied_ + 0.5f); }

@@ -85,6 +85,31 @@ static void test_slew_limits() {
     printf("test_slew_limits passed\n");
 }
 
+static void test_slow_rise_near_the_target() {
+    // Max 140, target 136. The ceiling is taken to the floor over the maximum, then the reading
+    // drops. Within 8 C of the target the in-winding ceiling climbs at most 2 %/s (1 per step);
+    // further under it, at 5 %/s as before; the way down stays 10 %/s.
+    ThermalLimitController c; uint8_t prev = 100;
+    for (uint32_t ms = 0; ms <= 10000; ms += 500) prev = step(c, ms, 145, 140, 100, prev);
+    assert(prev == 25);
+    const uint8_t low = prev;
+    for (uint32_t ms = 10500; ms <= 15000; ms += 500) { uint8_t ce = step(c, ms, 130, 140, 100, prev); assert(ce - prev <= 1); prev = ce; }
+    assert(prev >= low + 8 && prev <= low + 10);                    // 5 s at 2 %/s
+    const uint8_t near = prev;
+    for (uint32_t ms = 15500; ms <= 17500; ms += 500) prev = step(c, ms, 127, 140, 100, prev);   // 9 C under the target
+    assert(prev >= near + 11);                                      // 2.5 s at 5 %/s
+    const uint8_t high = prev;
+    prev = step(c, 18000, 145, 140, 100, prev);
+    assert(high - prev == 5);
+    // The external sensor keeps 5 %/s near the target (max 110, target 106, reading 100).
+    ThermalLimitController e; prev = 100;
+    for (uint32_t ms = 0; ms <= 10000; ms += 500) prev = step(e, ms, 115, 110, 100, prev, EXTERNAL);
+    const uint8_t bottom = prev;
+    for (uint32_t ms = 10500; ms <= 12500; ms += 500) prev = step(e, ms, 100, 110, 100, prev, EXTERNAL);
+    assert(prev >= bottom + 11);
+    printf("test_slow_rise_near_the_target passed\n");
+}
+
 static void test_raise_only_when_not_rising() {
     // Binding at the ceiling, reading flat 2 C under target for 60 s: sustainable level rises.
     // Same with the reading creeping +0.05 C/s: it does not.
@@ -583,6 +608,7 @@ int main() {
     test_stops_at_sustainable_level_under_target();
     test_floor_over_the_maximum();
     test_slew_limits();
+    test_slow_rise_near_the_target();
     test_raise_only_when_not_rising();
     test_lower_bound_from_steady_cruise();
     test_lowered_when_over_target_and_heating();
