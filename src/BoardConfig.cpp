@@ -18,7 +18,8 @@ static const BoardConfig s_config = {
         false, 0, 800
     }, true,
     18000, 80000, 70000,
-    75
+    75,
+    THERMAL_LIMIT_PARAMS_EXTERNAL_NTC
 };
 #elif IS_TMOTOR
 // Tmotor: current via CAN, no soft start, 18Ah, 110/80°C ESC, 90 A reference
@@ -33,7 +34,8 @@ static const BoardConfig s_config = {
         true, 500, 3000
     }, true,
     18000, 110000, 80000,
-    90
+    90,
+    THERMAL_LIMIT_PARAMS_IN_WINDING
 };
 #elif IS_HOBBYWING
 // Hobbywing: current via CAN, no soft start, 60Ah, 110/80°C ESC, 90 A reference
@@ -46,7 +48,8 @@ static const BoardConfig s_config = {
         true, 500, 3000
     }, true,
     60000, 110000, 80000,
-    90
+    90,
+    THERMAL_LIMIT_PARAMS_EXTERNAL_NTC
 };
 #else
 static const BoardConfig s_config = {
@@ -57,7 +60,8 @@ static const BoardConfig s_config = {
         false, 0, 800
     }, false,
     18000, 110000, 80000,
-    90
+    90,
+    THERMAL_LIMIT_PARAMS_EXTERNAL_NTC
 };
 #endif
 

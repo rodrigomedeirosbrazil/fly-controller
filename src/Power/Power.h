@@ -2,9 +2,11 @@
 #define POWER_H
 
 #include <Arduino.h>
+#include "LimitReportHold.h"
 #include "SignalArmContract.h"
 #include "TempProtectionMonitor.h"
 #include "ThermalHoldController.h"
+#include "ThermalLimitController.h"
 #include "../BoardConfig.h"
 #include "../ThrottleOutput/ThrottleOutputLogic.h"
 
@@ -23,6 +25,12 @@ public:
     Power();
     unsigned int getPwm();
     unsigned int getPower();
+    // The power shown to the pilot (BLE, $XCTOD, CSV log): as getPower(), but the
+    // motor temperature ceiling counts only while its cause bit is set. The PWM
+    // uses getPower().
+    unsigned int getReportedPower();
+    // Battery and ESC temp bits: that ceiling is under 100 %. Motor temp bit: its
+    // ceiling is clipping the pilot now or did in the last 10 s.
     uint8_t getActiveLimitCauses() const { return activeLimitCauses_; }
     // True when the last getPwm() had a pilot demand above the limiter
     // ceiling (i.e. power is actually cut).
@@ -89,7 +97,9 @@ private:
     SignalArmContract batteryContract_;
     TempProtectionMonitor motorTempProtection_;
     TempProtectionMonitor escTempProtection_;
-    ThermalHoldController motorTempHold_;
+    ThermalLimitController motorThermalLimit_;
+    LimitReportHold motorLimitReport_;
+    unsigned int reportedPower_ = 100;
     ThermalHoldController escTempHold_;
     // Last applied ceilings: each channel's reference level for the other.
     unsigned int lastMotorTempCeiling_ = 100;

@@ -8,9 +8,9 @@ LiveTrack24, or FlyMaster) — the format is defined entirely by field order
 in `Xctod::write()`.
 
 The CSV flight log (`src/TelemetryLogger/`, written to LittleFS while
-armed) carries the same telemetry fields in the same order, so the two are
-kept field-for-field aligned — see [Differences from the CSV log](#differences-from-the-csv-log)
-below for the few places they diverge.
+armed) is a separate, shorter format built by its own code: it shares most
+readings with the sentence but not the column positions. See
+[The CSV log](#the-csv-log) below.
 
 ## BLE service
 
@@ -36,7 +36,7 @@ value after the prefix). Apps that read by position (e.g. XCTrack's
 | 4 | `power_kw` | `kW.d` | computed from voltage × current | voltage invalid, or current unavailable |
 | 5 | `throttle_percent` | integer % | `throttle.getThrottlePercentage()` (pilot demand: continuous from the engage point, no 0 to 5 % jump, top 3 % = 100) | never |
 | 6 | `throttle_raw` | integer | `throttle.getThrottleRaw()` | never |
-| 7 | `power_percent` | integer % | `power.getPower()` | never |
+| 7 | `power_percent` | integer % | `power.getReportedPower()`: lowest of the battery and ESC ceilings, and of the motor temperature ceiling while it is clipping the pilot (held 10 s) | never |
 | 8 | `motor_temp` | integer °C | `telemetry.getMotorTempMilliCelsius()` | motor temp signal not `Valid` |
 | 9 | `motor_temp_src` | `can` / `ntc` | `telemetry.getMotorTempOrigin()` | XAG and Hobbywing builds, or before the first Tmotor reading |
 | 10 | `rpm` | integer | `telemetry.getRpm()` | current/RPM not available (see `isCurrentAvailable()`) |
@@ -84,51 +84,63 @@ source. Independent of the field 8 validity check: it's populated
 whenever a source has been selected, even on a tick where the reading
 itself reads invalid.
 
-## Differences from the CSV log
+## The CSV log
 
-The CSV log (`TelemetryLogger`) uses the exact same field order and
-values for fields 1-12, 14-16 and 17 above (as CSV columns, same names). It
-differs from the BLE sentence in five ways:
+One row per second while armed, written by `TelemetryLogger` and prefixed
+with a `timestamp` column by `Logger`. The header row names every column, so
+read the CSV **by column name, never by position**: the set was reduced from
+28 to 18 columns on 2026-12-26, and logs written before that carry the older
+header.
 
-1. No `$XCTOD,` prefix / `\r\n`-terminated sentence framing — it's a plain
-   CSV row, prefixed with a `timestamp` column by `Logger`.
-2. No `system_status` column — the CSV only ever logs while armed
-   (`Logger::log()` gates on `throttle.isArmed()`), so "armed" is implicit
-   in a row existing at all.
-3. An additional `disarm_reason` column, appended after
-   `cell_voltage_max_mv`. It's blank on every regular 1 Hz row and
-   populated only on one final row, written at the exact armed→disarmed
-   transition via `Logger::logFinalLine()`, holding the same fault code
-   table as BLE's `system_status` (or `MANUAL` for a manual disarm).
-4. `remaining_min` (field 17 here) is the CSV's **second to last** column,
-   after `disarm_reason`, so it sits at a different column position. It is
-   blank on the final disarm row.
-5. `esc_current_ma` follows `remaining_min`: the battery current as an
-   integer in mA (the `esc_current` column keeps whole amps). Blank without
-   a current reading and on the final disarm row. It has no `$XCTOD`
-   counterpart. It is **no longer the last column**: nine diagnostic columns
-   follow it (item 6).
-6. Nine CSV-only diagnostic columns, appended after `esc_current_ma` in this
-   order, all blank on the final disarm row and with no `$XCTOD` counterpart.
-   The counters are cumulative since boot:
-   - `uptime_s`: seconds since boot.
-   - `reset_reason`: the ESP-IDF `esp_reset_reason()` integer (1 power-on,
-     3 software, 4 panic, 7/8 watchdog, 9 brownout).
-   - `remaining_mah`: coulomb-count usable mAh remaining.
-   - `capacity_mah`: capacity in use (BMS-reported, else configured).
-   - `last_recal`: the last recalibration kind, as the `BatteryRecalibration`
-     enum integer.
-   - `last_recal_delta_mah`: signed change in mAh that recalibration made.
-   - `bms_rejected`: BMS frames rejected by the JK acceptance rules.
-   - `current_rejected`: episodes of an implausible battery current
-     (above 1000 A) dropped by the guard.
-   - `bms_stale_clears`: times the JK readings were cleared for going stale
-     (10 s without an accepted frame).
+| Column | Value |
+|--------|-------|
+| `timestamp` | wall-clock time of the row |
+| `battery_percent_cc` | SoC from the coulomb count, % |
+| `battery_percent_voltage` | SoC estimated from the pack voltage, % |
+| `voltage` | pack voltage, V; blank when the reading is not valid |
+| `throttle_percent` | pilot demand, 0-100 |
+| `power_percent` | lowest of the battery and ESC ceilings, and of the motor temperature ceiling while it is clipping the pilot (held 10 s), 0-100 |
+| `motor_temp` | motor temperature, °C (on T-Motor CAN, the EMA-filtered value); blank when not valid |
+| `rpm` | motor RPM; blank on builds without a current reading |
+| `esc_temp` | ESC temperature, °C; blank when not valid |
+| `battery_temp_max` | highest BMS probe temperature, °C; blank without BMS data |
+| `cell_voltage_min_mv` | lowest cell, mV; blank without BMS cell data |
+| `cell_voltage_max_mv` | highest cell, mV; blank without BMS cell data |
+| `disarm_reason` | blank on every regular row; see below |
+| `remaining_min` | remaining motor time, minutes; blank when unavailable |
+| `esc_current_ma` | battery current, mA; blank without a current reading |
+| `last_recal` | last coulomb-count recalibration kind, as the `BatteryRecalibration` enum integer |
+| `last_recal_delta_mah` | signed change in mAh that recalibration made |
+| `bms_rejected` | BMS frames rejected by the JK acceptance rules, cumulative since boot |
+
+The final row of a log is written at the armed-to-disarmed transition
+(`Logger::logFinalLine()`): only `timestamp` and `disarm_reason` are filled,
+with the same fault codes as the sentence's `system_status` (or `MANUAL` for a
+manual disarm).
+
+How it differs from the `$XCTOD` sentence:
+
+1. No `$XCTOD,` prefix and no `system_status` column: a row exists only while
+   armed, so "armed" is implicit.
+2. No power column. Power in kW is `voltage` x `esc_current_ma` / 1 000 000.
+3. Current is logged once, in mA (`esc_current_ma`); the sentence carries
+   whole amps.
+4. No `throttle_raw` and no `motor_temp_src`.
+5. `disarm_reason` and the three diagnostic columns at the end have no
+   `$XCTOD` counterpart.
+
+Removed on 2026-12-26 (present in older logs): `power_kw`, `throttle_raw`,
+`motor_temp_src`, `esc_current` (whole amps), `uptime_s`, `reset_reason`,
+`remaining_mah`, `capacity_mah`, `current_rejected`, `bms_stale_clears`.
 
 ## Breaking changes
 
-Inserting, removing or reordering a field is a breaking change for every
-consumer reading by position — XCTrack `WExternalData` `index` values (see
-`xctrack-pages.xcfg`), fly-app's parser, and any tool reading the CSV by
-column index. Appending a field at the end is not, provided the consumers
-accept trailing fields (fly-app does since `2026-10-12.1`).
+Inserting, removing or reordering a **sentence** field is a breaking change
+for every consumer reading by position — XCTrack `WExternalData` `index`
+values (see `xctrack-pages.xcfg`) and fly-app's parser. Appending a field at
+the end is not, provided the consumers accept trailing fields (fly-app does
+since `2026-10-12.1`).
+
+The CSV has no positional consumer in this project (fly-app downloads and
+shares the file without parsing it), but a change of its columns still breaks
+any external tool that reads it by column index.
